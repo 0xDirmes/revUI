@@ -1,0 +1,255 @@
+import { forwardRef, useImperativeHandle, useState } from "react";
+import type { PostedInfo } from "../lib/api";
+import type { Finding, Verdict, PullpoLabel } from "../types";
+
+import { SuggestedComment } from "./SuggestedComment";
+import { effectiveComment } from "../lib/effectiveComment";
+import { effectiveBody } from "../lib/postReview";
+import { CommentEditor } from "./CommentEditor";
+import { Octicon } from "./Octicon";
+
+// The keyboard shortcuts drive these actions from the single listener in
+// App. The ref exposes them so the listener doesn't reach into local state.
+export type VerdictHandle = {
+  accept: () => void;
+  modify: () => void;
+  omit: () => void;
+  feedback: () => void;
+  isEditing: () => boolean;
+};
+
+export const VerdictActions = forwardRef<
+  VerdictHandle,
+  {
+    finding: Finding;
+    verdict?: Verdict;
+    // The agent's proposed decision while the finding is pending.
+    proposed?: Verdict;
+    posted: PostedInfo | null;
+    commentPrefix?: string;
+    onVerdict: (v: Verdict | undefined) => void;
+    onNext?: () => void;
+  }
+>(function VerdictActions({ finding, verdict, proposed, posted, commentPrefix, onVerdict, onNext }, ref) {
+  const [mode, setMode] = useState<null | "modify" | "feedback">(null);
+  // A pending finding's proposed final comment is where an edit starts.
+  const startText = () =>
+    verdict?.finalComment ?? (verdict ? undefined : proposed?.finalComment) ?? finding.suggestedComment.body;
+  const [draft, setDraft] = useState(startText);
+  const [reason, setReason] = useState("");
+  const saved = effectiveComment(finding, verdict);
+  const [draftLabel, setDraftLabel] = useState<PullpoLabel>(saved.label);
+  const [draftBlocking, setDraftBlocking] = useState(saved.blocking === true);
+  const [preview, setPreview] = useState(false);
+  const decided = verdict?.decision;
+
+  function accept() {
+    onVerdict({ decision: "accept" });
+    onNext?.();
+  }
+
+  function startModify() {
+    setDraft(startText());
+    setDraftLabel(saved.label);
+    setDraftBlocking(saved.blocking === true);
+    setPreview(false);
+    setMode("modify");
+  }
+
+  function saveModify() {
+    // Keep the first snapshot across re-edits so it stays the producer's original
+    // text, not a prior edit (and survives findings.json regen).
+    const original = verdict?.original ?? finding.suggestedComment.body;
+    // A "modify" that didn't change anything is really an accept, so don't record
+    // a no-op tone delta.
+    const baseline = effectiveComment(finding);
+    const commentBlocking = draftLabel === "issue" ? draftBlocking : null;
+    const unchanged = draft === original && draftLabel === baseline.label && commentBlocking === baseline.blocking;
+    onVerdict(
+      unchanged
+        ? { decision: "accept" }
+        : { decision: "modify", finalComment: draft, original, commentLabel: draftLabel, commentBlocking },
+    );
+    setMode(null);
+    onNext?.();
+  }
+
+  // Omit advances like Accept. Feedback stays reachable: F on any finding, or
+  // K back to the omitted one.
+  function submitOmit() {
+    if (decided !== "omit") onVerdict({ decision: "omit" });
+    setMode(null);
+    onNext?.();
+  }
+
+  function startFeedback() {
+    setReason(verdict?.reason ?? "");
+    setMode("feedback");
+  }
+
+  function saveFeedback() {
+    onVerdict({ decision: "omit", ...(reason.trim() ? { reason: reason.trim() } : {}) });
+    setMode(null);
+    onNext?.();
+  }
+
+  // Shortcuts only act on the buttons view, never while a sub-mode box is open.
+  useImperativeHandle(
+    ref,
+    () => ({
+      accept: () => mode === null && accept(),
+      modify: () => mode === null && startModify(),
+      omit: () => mode === null && submitOmit(),
+      feedback: () => mode === null && startFeedback(),
+      isEditing: () => mode !== null,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mode, decided, verdict, draft, draftLabel, draftBlocking],
+  );
+
+  if (mode === "feedback") {
+    return (
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveFeedback();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            setMode(null);
+          }
+          if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            saveFeedback();
+          }
+        }}
+      >
+        <label className="block text-small text-fg-secondary" htmlFor="omission-feedback">
+          Why omit this finding? (optional)
+        </label>
+        <textarea
+          id="omission-feedback"
+          autoFocus
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          className="block min-h-24 w-full rounded-md border border-border-default bg-canvas-inset p-3 text-body text-fg-emphasis"
+        />
+        <div className="flex gap-3">
+          <button type="submit" className="rounded-md bg-blue-600 px-3 py-1.5 text-body text-white">
+            Save feedback & next
+          </button>
+          <button type="button" className="text-small text-fg-secondary" onClick={() => setMode(null)}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  if (mode === "modify") {
+    const props = {
+      finding,
+      draft,
+      setDraft,
+      label: draftLabel,
+      setLabel: setDraftLabel,
+      blocking: draftBlocking,
+      setBlocking: setDraftBlocking,
+      preview,
+      setPreview,
+      save: saveModify,
+      cancel: () => setMode(null),
+      prefix: commentPrefix,
+      location: finding.location,
+    };
+    return (
+      <div
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            setMode(null);
+          }
+        }}
+      >
+        <CommentEditor {...props} />
+      </div>
+    );
+  }
+
+  const comment = (
+    <SuggestedComment
+      finding={finding}
+      decision={decided}
+      reason={verdict?.reason}
+      proposed={verdict ? undefined : proposed}
+      posted={posted}
+      {...saved}
+      body={effectiveBody(finding, verdict)}
+      edited={decided === "modify"}
+      prefix={commentPrefix}
+      location={finding.location}
+    />
+  );
+
+  const seg = "flex items-center gap-1.5 px-3 py-1.5 text-body font-medium transition-colors";
+  // The hint inverts on the selected button so it stays legible on the fill.
+  const key = (k: string, on: boolean) => (
+    <kbd
+      className={`ml-0.5 rounded border px-1 font-mono text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
+    >
+      {k}
+    </kbd>
+  );
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <div
+          role="group"
+          aria-label="Verdict"
+          className="inline-flex divide-x divide-border-default overflow-hidden rounded-md border border-border-default bg-canvas-subtle"
+        >
+          <button
+            className={`${seg} ${decided === "accept" ? "bg-green-600 text-fg-on-emphasis" : "text-green-400 hover:bg-green-600/15"}`}
+            onClick={accept}
+          >
+            <Octicon name="check" className="h-3.5 w-3.5" /> Accept {key("A", decided === "accept")}
+          </button>
+          <button
+            className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
+            onClick={startModify}
+          >
+            <Octicon name="pencil" className="h-3.5 w-3.5" /> Edit {key("E", decided === "modify")}
+          </button>
+          <button
+            className={`${seg} ${decided === "omit" ? "bg-fg-subtle text-fg-on-emphasis" : "text-fg-secondary hover:bg-canvas-hover"}`}
+            onClick={submitOmit}
+          >
+            <Octicon name="x" className="h-3.5 w-3.5" /> {decided === "omit" ? "Omitted" : "Omit"}{" "}
+            {key("X", decided === "omit")}
+          </button>
+        </div>
+        {decided === "omit" && (
+          <>
+            <button className="text-small text-blue-400 hover:underline" onClick={startFeedback}>
+              {verdict?.reason ? "Edit feedback" : "Give feedback"} {key("F", false)}
+            </button>
+            <button className="text-small text-fg-secondary hover:underline" onClick={() => onNext?.()}>
+              Next {key("X", false)}
+            </button>
+          </>
+        )}
+        {decided && (
+          <button
+            className="text-small text-fg-subtle underline underline-offset-2 hover:text-fg-secondary"
+            onClick={() => onVerdict(undefined)}
+          >
+            undo
+          </button>
+        )}
+      </div>
+      {comment}
+    </div>
+  );
+});

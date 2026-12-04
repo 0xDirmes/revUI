@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>revUI</title>
+    <script>
+      // Apply the stored theme before first paint. Mirrors src/lib/theme.ts:
+      // the key is revui.theme, dark is the default, system follows the OS.
+      try {
+        var pick = localStorage.getItem("revui.theme");
+        if (pick === "light" || (pick === "system" && matchMedia("(prefers-color-scheme: light)").matches))
+          document.documentElement.classList.replace("dark", "light");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

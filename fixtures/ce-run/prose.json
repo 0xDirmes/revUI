@@ -1,0 +1,42 @@
+{
+  "overview": {
+    "lede": "Guards `pay()` against empty amounts and logs each payment.",
+    "stats": { "files": 1, "additions": 2, "deletions": 1 },
+    "sections": [
+      {
+        "kind": "problem",
+        "title": "Problem",
+        "body": [{ "type": "prose", "text": "`pay()` sent a zero amount to the processor." }]
+      },
+      {
+        "kind": "change",
+        "title": "Change",
+        "body": [{ "type": "prose", "text": "It now sends only a positive amount, and logs the amount." }]
+      },
+      { "kind": "effect", "title": "Effect", "body": [{ "type": "prose", "text": "A zero amount is no longer sent." }] }
+    ]
+  },
+  "notes": ["Refunds are untested."],
+  "findings": {
+    "1": {
+      "body": [
+        { "type": "prose", "text": "`pay()` returns as if it paid when the amount is zero." },
+        {
+          "type": "code",
+          "file": "src/pay.ts",
+          "startLine": 10,
+          "endLine": 13,
+          "lang": "ts",
+          "code": "  const amount = read();\n  if (amount > 0) send(amount);\n  log(amount);\n}",
+          "highlight": [11]
+        }
+      ],
+      "comment": "A zero amount now returns as if it was paid. Could this throw instead?"
+    },
+    "2": {
+      "body": [{ "type": "prose", "text": "The amount goes to the shared log." }],
+      "comment": "Should the amount reach the shared log?",
+      "label": "question"
+    }
+  }
+}

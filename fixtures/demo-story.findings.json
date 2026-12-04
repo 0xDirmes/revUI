@@ -1,0 +1,208 @@
+{
+  "version": "0.2",
+  "runId": "demo-mixed",
+  "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "pr": {
+    "owner": "example",
+    "repo": "demo",
+    "number": 1,
+    "url": "https://github.com/example/demo/pull/1",
+    "title": "Add configurable retry limits"
+  },
+  "generatedAt": "2026-10-01T00:00:00Z",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "The retry loop makes one extra attempt",
+      "label": "issue",
+      "blocking": true,
+      "severity": "must-fix",
+      "location": {
+        "file": "src/retry.ts",
+        "line": 2,
+        "side": "RIGHT"
+      },
+      "body": [
+        {
+          "type": "prose",
+          "text": "This fictional example allows three attempts, but an inclusive upper bound runs the operation four times: 0, 1, 2, and 3."
+        },
+        {
+          "type": "code",
+          "file": "src/retry.ts",
+          "startLine": 1,
+          "endLine": 4,
+          "highlight": [2],
+          "lang": "ts",
+          "code": "const attempts = 3;\nfor (let i = 0; i <= attempts; i++) {\n  await operation();\n}"
+        }
+      ],
+      "supportingEvidence": [],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "The synthetic loop executes for four integer values, from 0 through 3.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "issue",
+        "blocking": true,
+        "badgeMarkdown": "**issue (blocking)**",
+        "body": "This loop makes four attempts when the limit is three. Could we use `i < attempts`?"
+      }
+    },
+    {
+      "id": "F2",
+      "title": "Add a delay between retries",
+      "label": "issue",
+      "blocking": false,
+      "severity": "should-consider",
+      "location": {
+        "file": "src/retry.ts",
+        "line": 2,
+        "side": "RIGHT"
+      },
+      "body": [
+        {
+          "type": "prose",
+          "text": "The loop immediately retries a failed operation. During an outage, repeated requests can add load before the service recovers."
+        }
+      ],
+      "supportingEvidence": [],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "Synthetic example for exercising the review UI.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "issue",
+        "blocking": false,
+        "badgeMarkdown": "**issue (non-blocking)**",
+        "body": "Could we add a short delay with jitter between retries?"
+      }
+    },
+    {
+      "id": "F3",
+      "title": "Explain that the budget includes the first call",
+      "label": "nitpick",
+      "blocking": null,
+      "severity": "nit",
+      "location": {
+        "file": "src/retry.ts",
+        "line": 2,
+        "side": "RIGHT"
+      },
+      "body": [
+        {
+          "type": "prose",
+          "text": "The setting is named attempts, but the public explanation should make clear that it includes the initial call."
+        }
+      ],
+      "supportingEvidence": [],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "Synthetic example for exercising the review UI.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "nitpick",
+        "blocking": null,
+        "badgeMarkdown": "**nitpick**",
+        "body": "Consider documenting that attempts includes the initial call, not only retries."
+      }
+    }
+  ],
+  "overview": {
+    "lede": "Give callers a configurable retry budget so transient failures do not keep a request running forever.",
+    "stats": {
+      "files": 1,
+      "additions": 4,
+      "deletions": 1
+    },
+    "sections": [
+      {
+        "kind": "problem",
+        "title": "Problem",
+        "body": [
+          {
+            "type": "prose",
+            "text": "The previous request loop kept retrying until the operation succeeded. During an outage, one request could keep consuming work without a limit."
+          }
+        ]
+      },
+      {
+        "kind": "change",
+        "title": "Change",
+        "body": [
+          {
+            "type": "concept",
+            "term": "What counts as an attempt?",
+            "body": [
+              {
+                "type": "prose",
+                "text": "A budget of three means at most three calls in total: the first call plus two retries."
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "title": "Retry budget",
+            "points": [
+              {
+                "label": "Configure attempts",
+                "text": "The PR adds an attempts setting for callers to bound repeated work.",
+                "evidence": [
+                  {
+                    "type": "code",
+                    "file": "src/retry.ts",
+                    "startLine": 1,
+                    "endLine": 4,
+                    "highlight": [1],
+                    "lang": "ts",
+                    "code": "const attempts = 3;\nfor (let i = 0; i <= attempts; i++) {\n  await operation();\n}"
+                  }
+                ]
+              },
+              {
+                "label": "Count calls",
+                "text": "A counter wraps the operation. The current loop includes both zero and the configured limit; the blocking finding explains the extra call.",
+                "evidence": [
+                  {
+                    "type": "code",
+                    "file": "src/retry.ts",
+                    "startLine": 1,
+                    "endLine": 4,
+                    "highlight": [2, 3],
+                    "lang": "ts",
+                    "code": "const attempts = 3;\nfor (let i = 0; i <= attempts; i++) {\n  await operation();\n}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "effect",
+        "title": "Effect",
+        "body": [
+          {
+            "type": "prose",
+            "text": "Callers can bound repeated work. The findings below examine whether the loop respects that bound and suggest small improvements to the retry behavior and explanation."
+          },
+          {
+            "type": "concept",
+            "term": "Checks and limits",
+            "body": [
+              {
+                "type": "prose",
+                "text": "This is a synthetic UI fixture. No real repository was reviewed and no application tests were run."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": "0.1",
+  "pr": {
+    "owner": "example",
+    "repo": "demo",
+    "number": 1,
+    "url": "https://github.com/example/demo/pull/1",
+    "title": "broken example"
+  },
+  "generatedAt": "2026-01-01T00:00:00Z",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "a finding with a bad label and no suggested comment",
+      "label": "bug",
+      "blocking": true,
+      "severity": "must-fix",
+      "location": { "file": "a.ts", "line": 1 },
+      "body": [],
+      "supportingEvidence": [],
+      "verification": { "verdict": "confirmed", "rationale": "", "reviewers": [] }
+    }
+  ]
+}

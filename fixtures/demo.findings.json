@@ -1,0 +1,51 @@
+{
+  "version": "0.2",
+  "runId": "synthetic-demo-1",
+  "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "pr": {
+    "owner": "example",
+    "repo": "demo",
+    "number": 1,
+    "url": "https://github.com/example/demo/pull/1",
+    "title": "Synthetic demo: fix the retry limit"
+  },
+  "generatedAt": "2026-10-01T00:00:00Z",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "The retry loop makes one extra attempt",
+      "label": "issue",
+      "blocking": false,
+      "severity": "should-consider",
+      "location": { "file": "src/retry.ts", "line": 2, "side": "RIGHT" },
+      "body": [
+        {
+          "type": "prose",
+          "text": "This fictional example allows three attempts, but an inclusive upper bound runs the operation four times: 0, 1, 2, and 3."
+        },
+        {
+          "type": "code",
+          "file": "src/retry.ts",
+          "startLine": 1,
+          "endLine": 4,
+          "highlight": [2],
+          "lang": "ts",
+          "code": "const attempts = 3;\nfor (let i = 0; i <= attempts; i++) {\n  await operation();\n}"
+        }
+      ],
+      "supportingEvidence": [],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "The synthetic loop executes for four integer values, from 0 through 3.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "issue",
+        "blocking": false,
+        "badgeMarkdown": "**issue (non-blocking)**",
+        "body": "This loop makes four attempts when the limit is three. Could we use `i < attempts`?"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "verdicts": [
+    {
+      "#": 1,
+      "status": "confirmed",
+      "reason": "Line 11 returns without sending when amount is 0, and the caller reports success."
+    },
+    { "#": 3, "status": "rejected", "reason": "read() never returns a negative number." }
+  ]
+}

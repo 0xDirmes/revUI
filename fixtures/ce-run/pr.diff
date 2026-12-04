@@ -1,0 +1,9 @@
+diff --git a/src/pay.ts b/src/pay.ts
+--- a/src/pay.ts
++++ b/src/pay.ts
+@@ -10,3 +10,4 @@ export function pay() {
+   const amount = read();
+-  send(amount);
++  if (amount > 0) send(amount);
++  log(amount);
+ }

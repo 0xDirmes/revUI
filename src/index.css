@@ -1,0 +1,239 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #0d1117;
+  --color-canvas-inset: #010409;
+  --color-canvas-subtle: #161b22;
+  --color-canvas-hover: #1c2129;
+  --color-border-default: #30363d;
+  --color-fg-default: #e6edf3;
+  --color-fg-emphasis: #f0f6fc;
+  --color-fg-secondary: #c9d1d9;
+  --color-fg-muted: #8b949e;
+  --color-fg-subtle: #6e7681;
+  --color-fg-disabled: #484f58;
+  --color-attention: #d29922;
+  --color-attention-subtle: rgba(187, 128, 9, 0.15);
+  /* White on dark, black on light: hairlines and sheens drawn with an alpha. */
+  --color-contrast: #ffffff;
+  /* Text on a solid green, blue, amber or gray fill, in both themes. */
+  --color-fg-on-emphasis: #f0f6fc;
+  --color-accent: #58a6ff;
+  --color-severity-must-fix: #f85149;
+  --color-severity-should-consider: #d29922;
+  --color-severity-nit: #8b949e;
+  --color-decision-accept: #22c55e;
+  --color-decision-modify: #3b82f6;
+  --color-decision-omit: #6b7280;
+  --color-decision-pending: #4b5563;
+  --color-pr-draft: #8b949e;
+  --color-pr-open: #3fb950;
+  --color-pr-merged: #a371f7;
+  --color-pr-closed: #f85149;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --text-meta: 11px;
+  --text-small: 12px;
+  --text-code: 12px;
+  --text-code--line-height: 20px;
+  --text-body: 14px;
+  --text-body--line-height: 1.5;
+  --text-title: 20px;
+  --text-title--line-height: 1.25;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+/* Light theme. The @theme values above are the shipped dark look and nothing
+   else changes them: html.light swaps the tokens, darkens the Tailwind palette
+   shades the components use for text, pales the ones they use for tinted
+   backgrounds, and switches shiki to its light colors. The Theme control in the
+   Top bar sets the class (src/lib/useTheme.ts); index.html sets it before first
+   paint. */
+html.light {
+  color-scheme: light;
+  --color-canvas: #ffffff;
+  --color-canvas-inset: #f6f8fa;
+  --color-canvas-subtle: #f0f3f6;
+  --color-canvas-hover: #e6eaef;
+  --color-border-default: #d0d7de;
+  --color-fg-default: #1f2328;
+  --color-fg-emphasis: #0d1117;
+  --color-fg-secondary: #424a53;
+  --color-fg-muted: #59636e;
+  --color-fg-subtle: #6e7781;
+  --color-fg-disabled: #8c959f;
+  --color-attention: #9a6700;
+  --color-attention-subtle: rgba(154, 103, 0, 0.12);
+  --color-contrast: #000000;
+  --color-accent: #0969da;
+  --color-severity-must-fix: #cf222e;
+  --color-severity-should-consider: #9a6700;
+  --color-severity-nit: #656d76;
+  --color-decision-accept: #1a7f37;
+  --color-decision-modify: #0969da;
+  --color-decision-omit: #6e7781;
+  --color-decision-pending: #afb8c1;
+  --label-issue: #991b1b;
+  --label-nitpick: #784500;
+  --label-suggestion: #174ea6;
+  --label-question: #5925a3;
+  --label-todo: #86198f;
+  --label-praise: #166534;
+  --verification-confirmed: var(--label-praise);
+  --verification-partial: var(--label-nitpick);
+  --verification-inconclusive: var(--color-fg-muted);
+  --verification-unverified: var(--color-fg-muted);
+  --color-pr-draft: #6e7781;
+  --color-pr-open: #1a7f37;
+  --color-pr-merged: #8250df;
+  --color-pr-closed: #cf222e;
+  /* Palette shades, as Tailwind's own oklch values of a darker or paler step.
+     200-400 are text on the dark canvas, so they take the 700-900 values;
+     950 is a tinted background, so it takes the 100 value. 500-700 are solid
+     fills with white text in both themes and stay. */
+  --color-red-300: oklch(44.4% 0.177 26.899);
+  --color-red-400: oklch(50.5% 0.213 27.518);
+  --color-red-950: oklch(93.6% 0.032 17.717);
+  --color-green-300: oklch(44.8% 0.119 151.328);
+  --color-green-400: oklch(52.7% 0.154 150.069);
+  --color-blue-200: oklch(37.9% 0.146 265.522);
+  --color-blue-300: oklch(42.4% 0.199 265.638);
+  --color-blue-400: oklch(48.8% 0.243 264.376);
+  --color-amber-200: oklch(47.3% 0.137 46.201);
+  --color-amber-300: oklch(55.5% 0.163 48.998);
+  --color-amber-400: oklch(55.5% 0.163 48.998);
+  --color-amber-950: oklch(96.2% 0.059 95.617);
+  --color-cyan-400: oklch(52% 0.105 223.128);
+  --color-orange-400: oklch(64.6% 0.222 41.116);
+}
+
+/* Shields keep their posted badge fills. The charcoal blocking segment
+   supplies its own light foreground. */
+.comment-shield {
+  text-shadow: 0 1px 0 rgba(1, 1, 1, 0.3);
+}
+html.light .comment-shield {
+  color: #090b0d;
+  text-shadow: none;
+}
+
+/* Shiki emits the dark token colors inline and the light ones as --shiki-light
+   (src/lib/highlight.ts), so the light theme has to outrank the inline style. */
+html.light .shiki,
+html.light .shiki span {
+  color: var(--shiki-light) !important;
+}
+html.light .diff-wrap .line.diff-added::before {
+  color: #1a7f37;
+}
+html.light .diff-wrap .line.diff-removed::before {
+  color: #cf222e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* The inbox scrolls the page. Reserve the scrollbar column so filtering the list
+   short enough to drop the scrollbar does not shift the filter bar. The review
+   page scrolls inner panes, so it keeps the default. */
+html.page-scroll {
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-fg-default);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shiki injects inline styles; just make the <pre> scroll and sit tight. */
+.shiki {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.55;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.code-wrap .shiki {
+  overflow-x: visible;
+  background: var(--color-canvas) !important;
+  font-size: var(--text-code);
+  line-height: var(--text-code--line-height);
+}
+/* Collapse newline nodes between block-level line spans to avoid blank lines. */
+.code-wrap .shiki code {
+  display: block;
+  white-space: normal;
+}
+/* Keep the gutter outside the hanging indent. */
+.code-wrap .line {
+  display: block;
+  position: relative;
+  width: auto;
+  padding-left: 44px;
+  text-indent: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.code-wrap .code-text {
+  display: block;
+  padding-left: calc(var(--indent, 0ch) + 4ch);
+  text-indent: calc(-1 * (var(--indent, 0ch) + 4ch));
+  white-space: pre-wrap;
+  tab-size: 4;
+  min-height: 1lh;
+}
+.code-wrap .line::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  counter-increment: ln;
+  content: counter(ln);
+  display: inline-block;
+  width: 32px;
+  margin-right: 12px;
+  text-indent: 0;
+  text-align: right;
+  color: var(--color-fg-subtle);
+  user-select: none;
+}
+.code-wrap .line.hl {
+  background: var(--color-attention-subtle);
+  box-shadow: inset 2px 0 0 var(--color-attention);
+}
+.code-wrap .line.hl::before {
+  color: var(--color-attention);
+}
+
+.diff-wrap .line::before {
+  counter-increment: none;
+  content: attr(data-operation);
+}
+.diff-wrap .line.diff-added {
+  background: rgb(34 197 94 / 0.1);
+}
+.diff-wrap .line.diff-removed {
+  background: rgb(239 68 68 / 0.1);
+}
+.diff-wrap .line.diff-added::before {
+  color: #86efac;
+}
+.diff-wrap .line.diff-removed::before {
+  color: #fca5a5;
+}
+
+.mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}

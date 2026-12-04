@@ -1,0 +1,151 @@
+{
+  "version": "0.1",
+  "pr": {
+    "owner": "example",
+    "repo": "demo",
+    "number": 1,
+    "url": "https://github.com/example/demo/pull/1",
+    "title": "Synthetic demo: fix the retry limit"
+  },
+  "generatedAt": "2026-10-01T00:00:00Z",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "The retry loop makes one extra attempt",
+      "label": "issue",
+      "blocking": true,
+      "severity": "should-consider",
+      "location": {
+        "file": "src/retry.ts",
+        "line": 2,
+        "side": "RIGHT"
+      },
+      "body": [
+        {
+          "type": "prose",
+          "text": "This fictional example allows three attempts, but an inclusive upper bound runs the operation four times: 0, 1, 2, and 3."
+        },
+        {
+          "type": "code",
+          "file": "src/retry.ts",
+          "startLine": 1,
+          "endLine": 4,
+          "highlight": [2],
+          "lang": "ts",
+          "code": "const attempts = 3;\nfor (let i = 0; i <= attempts; i++) {\n  await operation();\n}"
+        },
+        {
+          "type": "concept",
+          "term": "attempt budget",
+          "body": [
+            {
+              "type": "prose",
+              "text": "The budget counts calls to the operation, including the first call."
+            },
+            {
+              "type": "code",
+              "file": "src/budget.ts",
+              "startLine": 1,
+              "endLine": 3,
+              "lang": "ts",
+              "code": "export function budget() {\n  return 3;\n}"
+            }
+          ]
+        },
+        {
+          "type": "beforeAfter",
+          "lang": "ts",
+          "caption": "Use an exclusive upper bound",
+          "before": "i <= attempts",
+          "after": "i < attempts"
+        },
+        {
+          "type": "diagram",
+          "format": "mermaid",
+          "source": "flowchart LR\n  A[Start] --> B{Budget left?}\n  B -->|Yes| C[Try operation]\n  C --> B\n  B -->|No| D[Stop]"
+        }
+      ],
+      "supportingEvidence": [
+        {
+          "symbol": "budget",
+          "kind": "definition",
+          "file": "src/budget.ts",
+          "startLine": 1,
+          "endLine": 3,
+          "lang": "ts",
+          "code": "export function budget() {\n  return 3;\n}",
+          "note": "Synthetic helper limits the total number of calls."
+        }
+      ],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "The synthetic loop executes for four integer values, from 0 through 3.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "issue",
+        "blocking": true,
+        "badgeMarkdown": "**issue (blocking)**",
+        "body": "This loop makes four attempts when the limit is three. Could we use `i < attempts`?"
+      }
+    },
+    {
+      "id": "F2",
+      "title": "Document the first attempt",
+      "label": "suggestion",
+      "blocking": null,
+      "severity": "nit",
+      "location": {
+        "file": "README.md",
+        "line": 5
+      },
+      "body": [
+        {
+          "type": "prose",
+          "text": "Clarify that the attempt budget includes the initial call."
+        }
+      ],
+      "supportingEvidence": [],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "The fictional example describes the same loop.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "suggestion",
+        "blocking": null,
+        "badgeMarkdown": "**suggestion**",
+        "body": "Clarify that the attempt budget includes the initial call."
+      }
+    },
+    {
+      "id": "F3",
+      "title": "Keep the retry example consistent",
+      "label": "nitpick",
+      "blocking": null,
+      "severity": "nit",
+      "location": {
+        "file": "README.md",
+        "line": 5
+      },
+      "body": [
+        {
+          "type": "prose",
+          "text": "Use the same three-attempt budget in the README example."
+        }
+      ],
+      "supportingEvidence": [],
+      "verification": {
+        "verdict": "confirmed",
+        "rationale": "The fictional example describes the same loop.",
+        "reviewers": ["demo"]
+      },
+      "suggestedComment": {
+        "label": "nitpick",
+        "blocking": null,
+        "badgeMarkdown": "**nitpick**",
+        "body": "Use the same three-attempt budget in the README example."
+      }
+    }
+  ]
+}

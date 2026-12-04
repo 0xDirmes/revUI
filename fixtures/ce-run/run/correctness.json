@@ -1,0 +1,15 @@
+{
+  "reviewer": "correctness",
+  "findings": [
+    {
+      "title": "A zero amount is skipped silently",
+      "severity": "P1",
+      "file": "src/pay.ts",
+      "line": 11,
+      "why_it_matters": "pay() reports success for a payment it never sent."
+    },
+    { "title": "The amount is logged in plain text", "severity": "P2", "file": "src/pay.ts", "line": 12 }
+  ],
+  "residual_risks": [],
+  "testing_gaps": []
+}

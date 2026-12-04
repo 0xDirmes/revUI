@@ -1,0 +1,14 @@
+{
+  "reviewer": "security",
+  "findings": [
+    {
+      "title": "The amount is logged in plain text",
+      "severity": "P2",
+      "file": "src/pay.ts",
+      "line": 12,
+      "why_it_matters": "Payment amounts reach the shared log."
+    }
+  ],
+  "residual_risks": [],
+  "testing_gaps": []
+}

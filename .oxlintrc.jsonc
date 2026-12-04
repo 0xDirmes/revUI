@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "import"],
+  "jsPlugins": ["./lint/revui-plugin.mjs"],
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["dist/**", "playwright-report/**", "test-results/**"],
+  "rules": {
+    "revui/no-untrusted-html": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/**", "server/**", "contract/**"],
+      "excludeFiles": ["server/gh.ts", "**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:child_process",
+                "message": "Only server/gh.ts starts processes, so gh always gets an argv array, never a command string."
+              },
+              {
+                "name": "child_process",
+                "message": "Only server/gh.ts starts processes, so gh always gets an argv array, never a command string."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**"],
+      "excludeFiles": ["src/lib/api.ts", "**/*.test.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "The browser reaches the backend only through src/lib/api.ts."
+          }
+        ]
+      }
+    }
+  ]
+}

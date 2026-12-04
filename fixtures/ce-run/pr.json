@@ -1,0 +1,10 @@
+{
+  "owner": "acme",
+  "repo": "shop",
+  "number": 7,
+  "url": "https://github.com/acme/shop/pull/7",
+  "title": "Guard pay against empty amounts",
+  "runId": "ce7-e2d6bc3",
+  "baseSha": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+  "headSha": "e2d6bc3a9f0c4b1d8e7f6a5b4c3d2e1f0a9b8c7d"
+}

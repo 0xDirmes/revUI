@@ -1,0 +1,68 @@
+{
+  "version": "0.2",
+  "runId": "demo-empty",
+  "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "pr": {
+    "owner": "example",
+    "repo": "demo",
+    "number": 2,
+    "url": "https://github.com/example/demo/pull/2",
+    "title": "Respect the configured retry limit"
+  },
+  "generatedAt": "2026-10-01T00:00:00Z",
+  "findings": [],
+  "overview": {
+    "lede": "Stop retrying when the configured attempt budget is exhausted.",
+    "stats": {
+      "files": 1,
+      "additions": 1,
+      "deletions": 1
+    },
+    "sections": [
+      {
+        "kind": "problem",
+        "title": "Problem",
+        "body": [
+          {
+            "type": "prose",
+            "text": "An inclusive loop bound allows four calls when the budget is three."
+          }
+        ]
+      },
+      {
+        "kind": "change",
+        "title": "Change",
+        "body": [
+          {
+            "type": "beforeAfter",
+            "lang": "ts",
+            "caption": "Keep the counter below the attempt limit.",
+            "before": "for (let i = 0; i <= attempts; i++)",
+            "after": "for (let i = 0; i < attempts; i++)"
+          }
+        ]
+      },
+      {
+        "kind": "effect",
+        "title": "Effect",
+        "body": [
+          {
+            "type": "prose",
+            "text": "Three configured attempts now correspond to three calls. This example has no findings, so the review ends with an approval confirmation."
+          },
+          {
+            "type": "concept",
+            "term": "Checks and limits",
+            "body": [
+              {
+                "type": "prose",
+                "text": "This is a synthetic UI fixture, not a completed code review. Approval is simulated locally; no GitHub review is posted."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

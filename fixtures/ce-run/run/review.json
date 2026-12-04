@@ -1,0 +1,35 @@
+{
+  "status": "complete",
+  "verdict": "Ready with fixes",
+  "reviewers": ["correctness", "security"],
+  "coverage": { "depth": "full" },
+  "artifact_path": "/tmp/compound-engineering-501/ce-code-review/20261203-101500-ab12cd34",
+  "findings": [
+    {
+      "#": 1,
+      "title": "A zero amount is skipped silently",
+      "severity": "P1",
+      "file": "src/pay.ts",
+      "line": 11,
+      "confidence": 75,
+      "reviewers": ["correctness"],
+      "first_evidence": "src/pay.ts:11 if (amount > 0) send(amount);",
+      "suggested_fix": "Reject a zero amount with an error instead of skipping it.",
+      "validation_status": "confirmed"
+    },
+    {
+      "#": 2,
+      "title": "The amount is logged in plain text",
+      "severity": "P2",
+      "file": "src/pay.ts",
+      "line": 12,
+      "confidence": 50,
+      "reviewers": ["security", "correctness"],
+      "first_evidence": "src/pay.ts:12 log(amount);"
+    }
+  ],
+  "pre_existing_findings": [],
+  "residual_risks": ["Refunds are untested."],
+  "testing_gaps": [],
+  "deployment_notes": []
+}
