@@ -47,20 +47,16 @@ test("filters by author, every search word, and settled state", () => {
 
 test("sorts stacks by their newest or largest member", () => {
   const groups = groupInbox([
-    row(1, { additions: 5, createdAt: "2026-03-01" }),
-    row(2, { baseRefName: "branch-1", deletions: 50 }),
-    row(3, { additions: 20, createdAt: "2026-02-01" }),
+    row(1, { updatedAt: "2026-01-01" }),
+    row(2, { baseRefName: "branch-1", updatedAt: "2026-03-01" }),
+    row(3, { updatedAt: "2026-02-01" }),
   ]);
   assert.deepEqual(
-    sortGroups(groups, "lines").map((g) => g.rows[0].number),
+    sortGroups(groups, "updated").map((g) => g.rows[0].number),
     [1, 3],
   );
   assert.deepEqual(
-    sortGroups(groups, "created").map((g) => g.rows[0].number),
-    [1, 3],
-  );
-  assert.deepEqual(
-    sortGroups(groups, "lines", false).map((g) => g.rows[0].number),
+    sortGroups(groups, "updated", false).map((g) => g.rows[0].number),
     [3, 1],
   );
   assert.deepEqual(

@@ -2,7 +2,7 @@ import type { InboxRow } from "./api";
 import type { InboxGroup } from "./inboxStacks";
 import { isReviewSettled } from "./inboxStatus.ts";
 
-export type InboxSort = "attention" | "number" | "lines" | "findings" | "created" | "updated";
+export type InboxSort = "attention" | "number" | "updated";
 export type InboxFilters = { author: string; text: string; sort: InboxSort; desc: boolean; hideSettled: boolean };
 
 export const DEFAULT_FILTERS: InboxFilters = {
@@ -26,10 +26,7 @@ export function filterRows(rows: InboxRow[], f: InboxFilters): InboxRow[] {
 
 const KEYS: Record<Exclude<InboxSort, "attention">, (r: InboxRow) => number> = {
   number: (r) => r.number,
-  findings: (r) => r.findings,
   updated: (r) => Date.parse(r.updatedAt) || 0,
-  created: (r) => Date.parse(r.createdAt) || 0,
-  lines: (r) => (r.additions ?? 0) + (r.deletions ?? 0),
 };
 
 // "attention" keeps groupInbox's order. Others rank a stack by its largest/newest

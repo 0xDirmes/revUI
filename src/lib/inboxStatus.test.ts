@@ -1,7 +1,7 @@
 // Run: node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reviewState, sortRank, isReviewSettled } from "./inboxStatus.ts";
+import { decisionSignal, reviewState, sortRank, isReviewSettled } from "./inboxStatus.ts";
 
 function row(over = {}) {
   return { reviewed: true, pending: false, commitsSinceReview: 0, findings: 5, accepted: 0, omitted: 0, ...over };
@@ -47,4 +47,57 @@ test("settled = done or clean, and sorts below every active state", () => {
   assert.equal(isReviewSettled(triaging), false);
   assert.ok(sortRank(triaging) < sortRank(done));
   assert.ok(sortRank(done) < sortRank(clean));
+});
+
+test("decision signal: no run keeps 'not reviewed'", () => {
+  assert.deepEqual(decisionSignal(row({ reviewed: false, findings: 0 })), {
+    kind: "unreviewed",
+    label: "not reviewed",
+  });
+});
+
+test("decision signal: a clean run says 'No findings'", () => {
+  assert.deepEqual(decisionSignal(row({ findings: 0 })), { kind: "clean", label: "No findings" });
+});
+
+test("decision signal: unread and in-progress runs show the remaining count", () => {
+  assert.deepEqual(decisionSignal(row({ pending: true, findings: 5 })), { kind: "unread", label: "Unread" });
+  assert.deepEqual(decisionSignal(row({ findings: 6, accepted: 2, omitted: 1 })), {
+    kind: "triaging",
+    label: "3 pending",
+  });
+});
+
+test("decision signal: fully decided counts accepted and omitted, including zeros", () => {
+  assert.deepEqual(decisionSignal(row({ findings: 3, omitted: 3 })), {
+    kind: "done",
+    label: "All decided",
+    detail: "0 accepted · 3 omitted",
+  });
+  assert.deepEqual(decisionSignal(row({ findings: 4, accepted: 4 })), {
+    kind: "done",
+    label: "All decided",
+    detail: "4 accepted · 0 omitted",
+  });
+  assert.deepEqual(decisionSignal(row({ findings: 7, accepted: 4, omitted: 3 })), {
+    kind: "done",
+    label: "All decided",
+    detail: "4 accepted · 3 omitted",
+  });
+});
+
+test("decision signal: a stale run takes precedence and counts new commits", () => {
+  assert.deepEqual(decisionSignal(row({ findings: 4, accepted: 1, commitsSinceReview: 1 })), {
+    kind: "stale",
+    label: "1 new commit",
+    detail: "Since this run · 3 pending",
+  });
+  // Fully decided, but the new commits still need attention.
+  assert.deepEqual(decisionSignal(row({ findings: 3, accepted: 2, omitted: 1, commitsSinceReview: 4 })), {
+    kind: "stale",
+    label: "4 new commits",
+    detail: "Since this run · 0 pending",
+  });
+  assert.equal(decisionSignal(row({ pending: true, commitsSinceReview: 2 })).kind, "stale");
+  assert.equal(decisionSignal(row({ findings: 0, commitsSinceReview: 2 })).kind, "stale");
 });
