@@ -45,7 +45,7 @@ export default class Revui extends View {
           ),
         );
         this.heads = new Map(cwds.map((cwd, i) => [cwd, shas[i]]));
-      } catch (e) {
+      } catch {
         this.error = `revUI not reachable at ${REVUI}`;
       }
       this.loading = false;
