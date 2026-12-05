@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { getInbox, type Inbox as InboxData, type InboxRow } from "./lib/api";
-import { reviewState, type ReviewState } from "./lib/inboxStatus";
+import { reviewState } from "./lib/inboxStatus";
 import { PrChangeStats } from "./components/PrChangeStats";
 import { groupInbox } from "./lib/inboxStacks";
 import { DEFAULT_FILTERS, filterRows, sortGroups, type InboxFilters, type InboxSort } from "./lib/inboxFilters";
@@ -135,27 +135,6 @@ export function Inbox() {
               </button>
             )}
             <span className="ml-auto flex shrink-0 items-center text-small text-fg-muted">
-              <SortHeader
-                label="Lines"
-                sort="lines"
-                filters={filters}
-                onChange={setFilters}
-                className={`${COL_LINES} justify-end`}
-              />
-              <SortHeader
-                label="Findings"
-                sort="findings"
-                filters={filters}
-                onChange={setFilters}
-                className={`${COL_NARROW} justify-end`}
-              />
-              <SortHeader
-                label="Opened"
-                sort="created"
-                filters={filters}
-                onChange={setFilters}
-                className={`${COL_NARROW} justify-end`}
-              />
               <SortHeader
                 label="Updated"
                 sort="updated"
@@ -298,18 +277,6 @@ function ListRow({
           )}
         </div>
       </div>
-      <div
-        className={`${COL_LINES} shrink-0 self-center text-right font-mono text-meta tabular-nums whitespace-nowrap`}
-      >
-        <span className="text-green-400">+{(r.additions ?? 0).toLocaleString()}</span>{" "}
-        <span className="text-red-400">−{(r.deletions ?? 0).toLocaleString()}</span>
-      </div>
-      <div className={`${COL_NARROW} shrink-0 self-center text-right text-meta tabular-nums text-fg-default`}>
-        {r.reviewed ? r.findings : "–"}
-      </div>
-      <div className={`${COL_NARROW} shrink-0 self-center text-right text-meta whitespace-nowrap text-fg-muted`}>
-        {shortDate(r.createdAt)}
-      </div>
       <div className={`${COL_NARROW} shrink-0 self-center text-right text-meta whitespace-nowrap text-fg-muted`}>
         {shortDate(r.updatedAt)}
       </div>
@@ -320,7 +287,6 @@ function ListRow({
   );
 }
 
-const COL_LINES = "w-28";
 const COL_NARROW = "w-20";
 const shortDate = (iso: string) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "–";
@@ -406,96 +372,54 @@ function SortHeader({
 
 function Decisions({ r }: { r: InboxRow }) {
   const { state, stale } = reviewState(r);
-
-  if (state === "unreviewed") return <span className="text-fg-subtle">not reviewed</span>;
-
-  const decided = r.accepted + r.omitted;
-  const allAccepted = state === "done" && r.omitted === 0;
-  let label: string;
-  if (state === "unread") label = "unread";
-  else if (state === "clean") label = "nothing flagged";
-  else if (allAccepted) label = "all accepted";
-  else if (state === "done") label = `${r.accepted} accepted · ${r.omitted} omitted`;
-  else label = `${Math.max(0, r.findings - decided)} pending`;
-
-  return (
-    <div className="flex items-center gap-2.5">
-      <StatusRing r={r} state={state} />
-      <div className="flex flex-col leading-tight">
-        <span
-          className={`text-small ${state === "unread" ? "font-medium text-blue-300" : state === "triaging" ? "text-fg-secondary" : "text-fg-muted"}`}
-        >
-          {label}
+  const pending = r.findings - r.accepted - r.omitted;
+  if (stale) {
+    const commits = `${r.commitsSinceReview} new commit${r.commitsSinceReview === 1 ? "" : "s"}`;
+    return (
+      <div>
+        <span className="inline-flex items-center gap-1.5 text-small font-semibold text-attention">
+          <svg
+            viewBox="0 0 16 16"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M0 8h4.5m7 0H16" />
+            <circle cx="8" cy="8" r="3.5" />
+          </svg>
+          {commits}
         </span>
-        {stale && (
-          <span className="text-small text-amber-300">
-            {r.commitsSinceReview} new commit{r.commitsSinceReview === 1 ? "" : "s"} since review
-          </span>
-        )}
+        <small className="block pl-[22px] text-fg-muted">Since this run · {pending} pending</small>
       </div>
-    </div>
-  );
-}
-
-// Two segments over a faint track: green = accepted, gray = omitted, remaining gap
-// = pending. Fully decided is a full ring whatever the split. Untouched is a dashed
-// empty ring.
-function StatusRing({ r, state }: { r: InboxRow; state: ReviewState }) {
-  // Keep two-digit fractions ("16/20") inside the 40px ring.
-  const S = 40;
-  const R = 16;
-  const C = 2 * Math.PI * R;
-  const clean = state === "clean";
-  const aLen = clean ? C : r.findings ? (r.accepted / r.findings) * C : 0;
-  const oLen = clean ? 0 : r.findings ? (r.omitted / r.findings) * C : 0;
-  const untouched = !clean && r.accepted + r.omitted === 0;
-  const showCheck = clean || (state === "done" && r.omitted === 0);
+    );
+  }
+  if (state === "unreviewed" || state === "clean")
+    return <span className="text-small text-fg-muted">{state === "clean" ? "No findings" : "not reviewed"}</span>;
+  if (!pending) {
+    return (
+      <div>
+        <span className="inline-flex items-center gap-1.5 text-small font-semibold text-decision-accept">
+          <Octicon name="check" className="h-4 w-4" />
+          All decided
+        </span>
+        <small className="block pl-[22px] text-fg-muted">
+          {r.accepted} accepted · {r.omitted} omitted
+        </small>
+      </div>
+    );
+  }
   return (
-    <div className="relative flex items-center justify-center">
-      <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} className="shrink-0 -rotate-90">
-        <circle
-          cx={S / 2}
-          cy={S / 2}
-          r={R}
-          fill="none"
-          className="stroke-contrast/10"
-          strokeWidth="3"
-          strokeDasharray={untouched ? "3 3" : undefined}
-        />
-        {aLen > 0 && (
-          <circle
-            cx={S / 2}
-            cy={S / 2}
-            r={R}
-            fill="none"
-            className="stroke-decision-accept"
-            strokeWidth="3"
-            strokeDasharray={`${aLen} ${C - aLen}`}
-          />
-        )}
-        {oLen > 0 && (
-          <circle
-            cx={S / 2}
-            cy={S / 2}
-            r={R}
-            fill="none"
-            className="stroke-decision-omit"
-            strokeWidth="3"
-            strokeDasharray={`${oLen} ${C - oLen}`}
-            strokeDashoffset={-aLen}
-          />
-        )}
-      </svg>
-      {showCheck ? (
-        <span className="absolute text-green-300">
-          <Octicon name="check" className="h-3.5 w-3.5" />
-        </span>
-      ) : (
-        <span className="absolute font-medium tabular-nums text-fg-emphasis text-meta tracking-tight">
-          {r.accepted}/{r.findings}
-        </span>
-      )}
-    </div>
+    <span className="inline-flex items-center gap-2 text-small">
+      <span
+        aria-hidden="true"
+        className={
+          state === "unread" ? "h-2 w-2 rounded-full bg-blue-400" : "h-2 w-2 rounded-full border border-blue-400"
+        }
+      />
+      {state === "unread" ? "Unread" : `${pending} pending`}
+    </span>
   );
 }
 
