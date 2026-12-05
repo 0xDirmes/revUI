@@ -8,11 +8,12 @@
 // pr.json:    { owner, repo, number, url, title, runId, baseSha, headSha }
 // prose.json: { overview: { lede, stats?, sections },
 //               notes?: ["<a review note with backticks added>"],
-//               findings: { "<#>": { body, comment, label?, blocking?, title?, location?, supportingEvidence? } } }
+//               findings: { "<#>": { body, comment, rationale?, label?, blocking?, title?, location?, supportingEvidence? } } }
 //
-// `--run-dir <dir> --list-notes` prints the review notes as JSON, for the writer
-// to mark up. A note in prose.json replaces the generated one only when the two
-// are equal once backticks are removed, so marking up cannot change what a note says.
+// `--run-dir <dir> --list-notes` prints the review notes as JSON, and
+// `--run-dir <dir> --list-rationales` each finding's verification rationale, for the
+// writer to mark up. A note or rationale in prose.json replaces the generated one only
+// when the two are equal once backticks are removed, so marking up cannot change what it says.
 //
 // Offline mode (skill-ce/SKILL.md): `--out-dir <dir>` in place of `--out` validates the
 // document against the contract itself and writes the output folder (see convertOffline).
@@ -147,6 +148,10 @@ function runNote(review: Json): string {
 
 const plain = (text: string) => text.replaceAll("`", "");
 
+/** The writer's wording when it differs from the generated text only in backticks, else the generated text. */
+const markedUp = (generated: string, written: unknown): string =>
+  typeof written === "string" && plain(written) === plain(generated) ? written : generated;
+
 /** The writer's marked-up wording for each note it left otherwise unchanged. */
 function markUp(generated: OverviewNote[], written: unknown): OverviewNote[] {
   const byPlain = new Map(list(written).flatMap((text) => (typeof text === "string" ? [[plain(text), text]] : [])));
@@ -204,6 +209,15 @@ function verification(f: Json, verdict: Json | undefined): Finding["verification
   };
 }
 
+/** The verification rationale the converter generates for each finding, by `#`, for the writer to mark up. */
+export function rationales(run: RunFiles, verdicts: Map<number, Json> = verdictsByNumber(run)): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const f of list(run.review.findings)) {
+    if (isObj(f) && typeof f["#"] === "number") out[f["#"]] = verification(f, verdicts.get(f["#"])).rationale;
+  }
+  return out;
+}
+
 export function convert(input: { run: RunFiles; pr: Json; prose: Prose; diff: DiffLines; generatedAt: string }): {
   doc?: FindingsDoc;
   problems: string[];
@@ -247,6 +261,7 @@ export function convert(input: { run: RunFiles; pr: Json; prose: Prose; diff: Di
     const label = (str(written.label) ?? fallback.label) as PullpoLabel;
     const blocking =
       label === "issue" ? (typeof written.blocking === "boolean" ? written.blocking : severity === "must-fix") : null;
+    const checked = verification(raw, verdicts.get(n));
     return [
       {
         id: `F${n}`,
@@ -257,7 +272,7 @@ export function convert(input: { run: RunFiles; pr: Json; prose: Prose; diff: Di
         location,
         body: written.body,
         supportingEvidence: written.supportingEvidence ?? [],
-        verification: verification(raw, verdicts.get(n)),
+        verification: { ...checked, rationale: markedUp(checked.rationale, written.rationale) },
         source: {
           producer: "ce-code-review",
           severity: raw.severity,
@@ -374,11 +389,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       out: { type: "string" },
       "out-dir": { type: "string" },
       "list-notes": { type: "boolean" },
+      "list-rationales": { type: "boolean" },
     },
   });
   const generatedAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   if (values["list-notes"] && values["run-dir"]) {
     console.log(JSON.stringify(notes(readRun(values["run-dir"])), null, 2));
+    process.exit(0);
+  }
+  if (values["list-rationales"] && values["run-dir"]) {
+    console.log(JSON.stringify(rationales(readRun(values["run-dir"])), null, 2));
     process.exit(0);
   }
   if (values["out-dir"] && values["run-dir"]) {

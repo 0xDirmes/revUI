@@ -53,7 +53,7 @@ The file has this shape:
 {
   "overview": { "lede": "...", "stats": { "files": 0, "additions": 0, "deletions": 0 }, "sections": [] },
   "notes": ["..."],
-  "findings": { "<#>": { "body": [], "comment": "...", "label": "issue", "blocking": true } }
+  "findings": { "<#>": { "body": [], "comment": "...", "rationale": "...", "label": "issue", "blocking": true } }
 }
 ```
 
@@ -65,6 +65,7 @@ The file has this shape:
 
 - `body`: open with the behavior and the concern. Include one `code` block with the code the finding turns on, its enclosing function, and `highlight` on the lines that matter. Put each off-diff definition the claim depends on in a `concept` block where the prose introduces it. On a full run the lens's reasoning is in `RUN_DIR/<reviewer>.json`; a lite or focused run has only the finding's own fields in `review.json`.
 - `comment`: one to three sentences using [WRITING.md](WRITING.md). No badge; the converter adds it.
+- `rationale`: the verifier's explanation that revUI shows in the finding's Verification card. `node <revui>/scripts/ce-review.ts --run-dir "$RUN_DIR" --list-rationales` prints it for each `#`. Copy it and wrap file references and identifiers in backticks, as in `` `settings.ts:12` checks `enabledAt`. ``. Change nothing else: the converter keeps the verifier's text when the words differ.
 - `label` and `blocking` are optional. Left out, `P0` and `P1` become a blocking `issue`, `P2` a non-blocking `issue`, `P3` a `nitpick`. Set them when the comment is really a `question` or a `suggestion`.
 - `location` is optional: `{ file, line, endLine?, side? }`. Set it only when the converter reports that the upstream line is not in the diff.
 
