@@ -32,6 +32,10 @@ Choose **Comment** or **Approve** in the sidebar footer. Confirm publishes immed
 
 The app keeps reviews and decisions in `~/.revui` by default. Choose another location with `REVUI_DIR`. See [store and finding lookup](docs/agents/revui-store.md) to recover the finding behind a GitHub comment.
 
+## Herdr panel
+
+[`herdr/`](herdr/) has a [Herdr](https://herdr.dev) mod that shows your revUI inbox beside your terminals, filtered to the PRs checked out in the current tab or space. To add it, ask your Herdr agent to install the mod in this repo's `herdr/` folder (see [`herdr/RECIPE.md`](herdr/RECIPE.md)).
+
 ## Develop
 
 ```sh
