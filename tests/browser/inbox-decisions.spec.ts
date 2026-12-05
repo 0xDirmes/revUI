@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
+// The date assertions below expect en-US labels for UTC dates, whatever the machine's settings.
+test.use({ locale: "en-US", timezoneId: "UTC" });
+
 const row = (number: number, title: string, updatedAt: string, over = {}) => ({
   prKey: `example/demo/${number}`,
   owner: "example",
