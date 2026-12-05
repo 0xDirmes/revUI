@@ -29,6 +29,7 @@ const row = (number: number, title: string, updatedAt: string, over = {}) => ({
 
 const rows = [
   row(11, "Unread run", "2026-12-04", { pending: true, findings: 5 }),
+  row(20, "Unread run, all decided", "2026-12-05", { pending: true, findings: 2, accepted: 1, omitted: 1 }),
   row(12, "Partly decided run", "2026-12-03", { findings: 6, accepted: 2, omitted: 1 }),
   row(19, "Stacked run", "2026-11-20", { baseRefName: "b12", findings: 2, accepted: 1 }),
   row(13, "Stale run with one commit", "2026-12-02", { findings: 4, accepted: 1, commitsSinceReview: 1 }),
@@ -85,6 +86,7 @@ test("every run state shows its decision label and counts", async ({ page }) => 
   await page.getByRole("button", { name: "Expand stack 12" }).click();
   const expected: [string, string[]][] = [
     ["Unread run", ["Unread"]],
+    ["Unread run, all decided", ["All decided", "1 accepted · 1 omitted"]],
     ["Partly decided run", ["3 pending"]],
     ["Stacked run", ["1 pending"]],
     ["Stale run with one commit", ["1 new commit", "Since this run · 3 pending"]],
@@ -127,6 +129,7 @@ test("sorting by Updated keeps stacks together and returns to needs-action order
   await expect(updated).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Expand stack 12" }).click();
   expect(await titles()).toEqual([
+    "Unread run, all decided",
     "Unread run",
     "Partly decided run",
     "Stacked run",

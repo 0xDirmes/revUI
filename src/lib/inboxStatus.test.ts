@@ -101,3 +101,12 @@ test("decision signal: a stale run takes precedence and counts new commits", () 
   assert.equal(decisionSignal(row({ pending: true, commitsSinceReview: 2 })).kind, "stale");
   assert.equal(decisionSignal(row({ findings: 0, commitsSinceReview: 2 })).kind, "stale");
 });
+
+test("decision signal: an unread run whose findings are all decided shows completion", () => {
+  const r = row({ pending: true, findings: 2, accepted: 1, omitted: 1 });
+  assert.deepEqual(decisionSignal(r), { kind: "done", label: "All decided", detail: "1 accepted · 1 omitted" });
+  // Only the label changes: it still sorts as unread and Hide done keeps it.
+  assert.equal(reviewState(r).state, "unread");
+  assert.equal(sortRank(r), 1);
+  assert.equal(isReviewSettled(r), false);
+});
