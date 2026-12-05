@@ -31,11 +31,13 @@
           "highlight": [11]
         }
       ],
-      "comment": "A zero amount now returns as if it was paid. Could this throw instead?"
+      "comment": "A zero amount now returns as if it was paid. Could this throw instead?",
+      "rationale": "Line 11 returns without sending when `amount` is `0`, and the caller reports success."
     },
     "2": {
       "body": [{ "type": "prose", "text": "The amount goes to the shared log." }],
       "comment": "Should the amount reach the shared log?",
+      "rationale": "No verifier checked this finding; it rests on the lens's evidence: `src/pay.ts:12` `log(amount);`",
       "label": "question"
     }
   }

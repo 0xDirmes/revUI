@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Finding } from "../contract/index.ts";
 import { validateDoc } from "../contract/validate.ts";
-import { badgeMarkdown, ceRunId, convert, convertOffline, parseDiff, type RunFiles } from "./ce-review.ts";
+import { badgeMarkdown, ceRunId, convert, convertOffline, parseDiff, rationales, type RunFiles } from "./ce-review.ts";
 
 const DIFF = `diff --git a/src/pay.ts b/src/pay.ts
 --- a/src/pay.ts
@@ -155,6 +155,47 @@ test("the writer's backticks are kept on a note, and a reworded note is ignored"
   );
 });
 
+test("the writer's backticks are kept on a verification rationale, and a reworded one is ignored", () => {
+  const review = {
+    status: "complete",
+    findings: [
+      upstream(1, "P1", 11, { validation_status: "confirmed", validation_reason: "settings.ts:12 checks enabledAt." }),
+      upstream(2, "P2", 12, { validation_status: "confirmed", validation_reason: "settings.ts:20 reads retryLimit." }),
+      upstream(3, "P3", 12),
+    ],
+  };
+  const unverified = "No verifier checked this finding; it rests on the lens's evidence: ";
+  const { doc, problems } = run(
+    { review },
+    {
+      1: written({ rationale: "`settings.ts:12` checks `enabledAt`." }),
+      2: written({ rationale: "`settings.ts:20` ignores `retryLimit`." }),
+      3: written({ rationale: `${unverified}\`src/pay.ts:11\` \`if (amount > 0) send(amount);\`` }),
+    },
+  );
+  assert.deepEqual(problems, []);
+  assert.deepEqual(
+    doc?.findings.map((f) => f.verification.rationale),
+    [
+      "`settings.ts:12` checks `enabledAt`.",
+      "settings.ts:20 reads retryLimit.",
+      `${unverified}\`src/pay.ts:11\` \`if (amount > 0) send(amount);\``,
+    ],
+  );
+});
+
+test("rationales lists the verification rationale the converter generates for each finding", () => {
+  const review = {
+    status: "complete",
+    findings: [upstream(1, "P1", 11), upstream(2, "P2", 12, { validation_status: "unresolved" })],
+  };
+  const verdicts = { verdicts: [{ "#": 1, status: "confirmed", reason: "settings.ts:12 checks enabledAt." }] };
+  assert.deepEqual(rationales({ review, verdicts }), {
+    1: "settings.ts:12 checks enabledAt.",
+    2: "The verifier could neither prove nor refute it.",
+  });
+});
+
 // ---- offline mode: no gh, no server; the converter validates and writes the output folder ----
 
 const FIXTURE = fileURLToPath(new URL("../fixtures/ce-run/", import.meta.url));
@@ -199,6 +240,13 @@ test("offline mode writes a pinned, valid findings document and every upstream f
     [
       ["F1", "confirmed", ["correctness"]],
       ["F2", "unverified", ["security", "correctness"]],
+    ],
+  );
+  assert.deepEqual(
+    doc.findings.map((f: Finding) => f.verification.rationale),
+    [
+      "Line 11 returns without sending when `amount` is `0`, and the caller reports success.",
+      "No verifier checked this finding; it rests on the lens's evidence: `src/pay.ts:12` `log(amount);`",
     ],
   );
 });
