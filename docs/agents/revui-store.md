@@ -6,6 +6,10 @@ A pull request's directory is `<owner>/<repo>/<number>/`. It holds the current `
 
 ## Find the source of a posted comment
 
+To open the PR in revUI, follow the revUI link in the GitHub review summary when present.
+
+To identify the exact finding, copy the inline comment’s permalink. From a revUI checkout with access to the store that posted the review, run:
+
 ```sh
 pnpm finding 'https://github.com/example/demo/pull/1#discussion_r42'
 ```
