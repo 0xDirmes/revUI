@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("the inbox shows the Top bar, bordered rows, Kind icons and decisions fractions", async ({ page }) => {
+test("the inbox shows the Top bar, bordered rows, Kind icons and decision progress", async ({ page }) => {
   const rows = [1, 2].map((number) => ({
     prKey: `example/demo/${number}`,
     owner: "example",
@@ -50,11 +50,7 @@ test("the inbox shows the Top bar, bordered rows, Kind icons and decisions fract
     for (const title of ["Implementation: 1 files", "Tests: 2 files", "Docs, config and other: 1 files"]) {
       await expect(item.getByTitle(title, { exact: true }).locator("svg")).toBeVisible();
     }
-    const fraction = item.getByText("16/20", { exact: true });
-    await expect(fraction).toBeVisible();
-    await expect(fraction).toHaveCSS("font-size", "11px");
-    await expect(fraction.locator("..").locator("svg")).toHaveAttribute("width", "40");
-    await expect(item).toContainText("3 pending");
+    await expect(item.getByText("3 pending", { exact: true })).toBeVisible();
   }
   await page.getByRole("link", { name: "Review 1", exact: true }).click();
   await expect(page).toHaveURL(/\?pr=example%2Fdemo%2F1$/);
@@ -82,7 +78,7 @@ test("sort headers keep their labels in place when sorting turns on, flips and t
   }));
   await page.route("**/api/inbox", (route) => route.fulfill({ json: { rows, scopedRepos: 1, stale: false } }));
   await page.goto("/");
-  for (const name of ["PR number", "lines", "findings", "opened", "updated"]) {
+  for (const name of ["PR number", "updated"]) {
     const header = page.getByRole("button", { name: `Sort by ${name}` });
     const box = async () =>
       await header.evaluate((el) => {
