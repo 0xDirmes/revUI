@@ -114,8 +114,9 @@ test("other runs keep their verifier, lens and ledger write-ups", async () => {
   );
 });
 
-test("pnpm finding <comment-url> resolves a Compound Engineering run's comment from the store", () => {
-  // GIVEN: a store holding the fixture run as the host loads it, and a gh that returns the posted comment.
+// Runs `pnpm finding <url>` against a store holding the fixture run as the host
+// loads it, with a gh that records its arguments and returns the posted comment.
+function lookUpComment(url: string) {
   const out = ceOutput();
   const store = tmp();
   const pr = join(store, "acme", "shop", "7");
@@ -123,14 +124,22 @@ test("pnpm finding <comment-url> resolves a Compound Engineering run's comment f
   cpSync(join(out, "findings.json"), join(pr, "findings.json"));
   cpSync(join(out, "artifacts"), join(pr, "artifacts", "ce7-e2d6bc3"), { recursive: true });
   const bin = tmp();
+  const ghArgs = join(bin, "gh-args");
   const comment = { body: "Should the amount reach the shared log?\n\n<!-- revui finding=F2 run=ce7-e2d6bc3 -->" };
-  writeFileSync(join(bin, "gh"), `#!/bin/sh\ncat <<'JSON'\n${JSON.stringify(comment)}\nJSON\n`, { mode: 0o755 });
-  // WHEN: the comment's URL is looked up.
+  const fakeGh = `#!/bin/sh\necho "$@" > '${ghArgs}'\ncat <<'JSON'\n${JSON.stringify(comment)}\nJSON\n`;
+  writeFileSync(join(bin, "gh"), fakeGh, { mode: 0o755 });
   const script = fileURLToPath(new URL("./finding.ts", import.meta.url));
-  const result = spawnSync(process.execPath, [script, "https://github.com/acme/shop/pull/7#discussion_r42"], {
+  const result = spawnSync(process.execPath, [script, url], {
     encoding: "utf8",
     env: { ...process.env, REVUI_DIR: store, PATH: `${bin}:${process.env.PATH}` },
   });
+  return { result, ghArgs: () => readFileSync(ghArgs, "utf8").trim() };
+}
+
+test("pnpm finding <comment-url> resolves a Compound Engineering run's comment from the store", () => {
+  // GIVEN: a store holding the fixture run, and a gh that returns the posted comment.
+  // WHEN: the comment's URL is looked up.
+  const { result } = lookUpComment("https://github.com/acme/shop/pull/7#discussion_r42");
   // THEN: it prints the finding and names the run's write-ups about it.
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^# F2: The amount is logged in plain text/);
@@ -142,3 +151,20 @@ test("pnpm finding <comment-url> resolves a Compound Engineering run's comment f
     "validator-verdicts.json",
   ]);
 });
+
+// docs/agents/revui-store.md tells the reader to copy an inline comment's permalink,
+// which GitHub writes differently on the Conversation and Files changed tabs.
+for (const url of [
+  "https://github.com/acme/shop/pull/7#discussion_r42",
+  "https://github.com/acme/shop/pull/7/files#r42",
+]) {
+  test(`pnpm finding reads comment 42 from the permalink ${url}`, () => {
+    // GIVEN: a store holding the fixture run, and a gh that records what it is asked for.
+    // WHEN: the permalink is looked up.
+    const { result, ghArgs } = lookUpComment(url);
+    // THEN: gh is asked for that comment, and its finding is printed.
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(ghArgs(), "api repos/acme/shop/pulls/comments/42");
+    assert.match(result.stdout, /^# F2: The amount is logged in plain text/);
+  });
+}

@@ -6,11 +6,15 @@ A pull request's directory is `<owner>/<repo>/<number>/`. It holds the current `
 
 ## Find the source of a posted comment
 
+A review posted from revUI has a summary that begins "Reviewed with revUI" or "Approved with revUI". When "revUI" in that summary is a link, follow it to open the pull request in revUI. The link points to the revUI that posted the review, usually on `localhost`, so it opens only on that machine while revUI is running. Without a link, open `http://localhost:5173/?pr=<owner>/<repo>/<number>` in your own revUI.
+
+To recover the exact finding behind an inline comment, copy the comment's permalink from its timestamp. From a revUI checkout with access to the store that posted the review, pass the permalink to `pnpm finding`:
+
 ```sh
 pnpm finding 'https://github.com/example/demo/pull/1#discussion_r42'
 ```
 
-The command uses `gh` to read the comment and uses its revUI marker to retrieve the stored finding. Add `--full` to show the full write-ups or `--json` for the raw record. A comment from an older version without a marker is matched by commit and line.
+A permalink copied from the Files changed tab, ending in `/files#r42`, works too. The command uses `gh` to read the comment and uses its revUI marker to retrieve the stored finding. Run it on the machine that posted the review, or set `REVUI_DIR` to a copy of that store. Add `--full` to show the full write-ups or `--json` for the raw record. A comment from an older version without a marker is matched by commit and line.
 
 For files outside a store, use `pnpm finding --findings <findings.json> <id>`. This also looks for an `artifacts/` folder next to the document.
 
