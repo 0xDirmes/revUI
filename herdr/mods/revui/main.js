@@ -29,8 +29,21 @@ export default class Revui extends View {
         this.rows = (await r.json()).rows ?? [];
         this.error = null;
         setShared("revui.rows", this.rows);
-        const cwds = [...new Set(panes().map((p) => p.cwd).filter(Boolean))];
-        const shas = await Promise.all(cwds.map((cwd) => exec("git", ["rev-parse", "HEAD"], { cwd }).then((r) => (r.code ? null : r.stdout.trim()), () => null)));
+        const cwds = [
+          ...new Set(
+            panes()
+              .map((p) => p.cwd)
+              .filter(Boolean),
+          ),
+        ];
+        const shas = await Promise.all(
+          cwds.map((cwd) =>
+            exec("git", ["rev-parse", "HEAD"], { cwd }).then(
+              (r) => (r.code ? null : r.stdout.trim()),
+              () => null,
+            ),
+          ),
+        );
         this.heads = new Map(cwds.map((cwd, i) => [cwd, shas[i]]));
       } catch (e) {
         this.error = `revUI not reachable at ${REVUI}`;
@@ -100,7 +113,9 @@ export default class Revui extends View {
                 .min_w(0)
                 .child(div().flex_none().text_color(t.dim).child(`#${r.number}`))
                 .child(div().truncate().text_color(t.dim).child(r.headRefName))
-                .when(r.requested, (el) => el.child(div().flex_none().text_color(t.working).child("· review requested")))
+                .when(r.requested, (el) =>
+                  el.child(div().flex_none().text_color(t.working).child("· review requested")),
+                )
                 .when(r.findings > 0, (el) =>
                   el.child(div().flex_none().text_color(t.muted).child(`· ${r.accepted}/${r.findings} accepted`)),
                 ),
@@ -134,7 +149,17 @@ export default class Revui extends View {
           .border_b(1)
           .border_color(t.border)
           .child(div().text_size(14).font_semibold().text_color(t.foreground).child("revUI"))
-          .child(div().px(6).py(1).rounded(5).border_1().border_color(t.border).text_size(11).text_color(t.muted).child(`${rows.length} open`))
+          .child(
+            div()
+              .px(6)
+              .py(1)
+              .rounded(5)
+              .border_1()
+              .border_color(t.border)
+              .text_size(11)
+              .text_color(t.muted)
+              .child(`${rows.length} open`),
+          )
           .child(div().flex_1())
           .child(h_flex().gap(1).child(scope("Tab", "tab")).child(scope("Space", "space")).child(scope("All", "all")))
           .child(
@@ -178,7 +203,10 @@ export default class Revui extends View {
                   ...rows.filter((r) => `${r.owner}/${r.repo}` === repo).map(row),
                 ]),
               )
-          : div().p(16).text_color(this.error ? t.blocked : t.dim).child(empty),
+          : div()
+              .p(16)
+              .text_color(this.error ? t.blocked : t.dim)
+              .child(empty),
       );
   }
 }
