@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
-import { getInbox, type Inbox as InboxData, type InboxRow } from "./lib/api";
+import type { Inbox as InboxData, InboxRow } from "./lib/api";
+import { inboxFeed } from "./lib/inboxFeed";
+import { checkingNotice, unavailableLines } from "./lib/repoStatus";
 import { decisionSignal, type DecisionSignal } from "./lib/inboxStatus";
 import { PrChangeStats } from "./components/PrChangeStats";
 import { groupInbox } from "./lib/inboxStacks";
@@ -19,6 +21,7 @@ const SUBTITLE = "Open PRs assigned to you, plus PRs on repos you own. Rows need
 
 export function Inbox() {
   const [data, setData] = useState<InboxData | null>(null);
+  const [receivedAt, setReceivedAt] = useState(0); // when data arrived, to age unavailable repositories' rows
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<InboxFilters>(DEFAULT_FILTERS);
@@ -32,23 +35,28 @@ export function Inbox() {
     });
   }
 
-  const refresh = useCallback(() => {
-    getInbox().then(
-      (d) => {
-        setData(d);
-        setError(null);
-      },
-      (e: Error) => setError(e.message),
-    );
-  }, []);
+  useEffect(
+    () =>
+      inboxFeed.subscribe(
+        (d) => {
+          setData(d);
+          setReceivedAt(Date.now());
+          setError(null);
+        },
+        (e) => setError(e.message),
+      ),
+    [],
+  );
+  const refresh = useCallback(() => inboxFeed.refresh(), []);
 
   useEffect(() => {
     document.documentElement.classList.add("page-scroll");
     return () => document.documentElement.classList.remove("page-scroll");
   }, []);
 
-  // Poll on mount, on tab focus, and every 30s while visible. The server TTL-caches
-  // the GitHub half, so a naive interval can't hammer gh.
+  // Poll on mount, on tab focus, and every 30s while visible. The server refreshes
+  // each repository's GitHub listing on its own cadence, so a naive interval can't
+  // hammer gh, and the feed follows each listing that is still checking.
   useEffect(() => {
     refresh();
     const onFocus = () => refresh();
@@ -74,6 +82,10 @@ export function Inbox() {
   }
   if (!data) return <Centered>Loading inbox…</Centered>;
 
+  const checking = checkingNotice(data.repos ?? []);
+  // No rows yet while GitHub is still listing: not caught up, just not known yet.
+  if (data.rows.length === 0 && checking) return <Centered>{checking}</Centered>;
+
   // Empty: nothing in scope is first-run (no producer has written, nothing
   // configured); repos in scope but no rows means every assigned PR is closed or
   // handled, so you're caught up.
@@ -97,10 +109,18 @@ export function Inbox() {
       })),
   );
 
-  const banner = (data.stale || data.error) && (
-    <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-small text-amber-300">
-      {data.stale ? "GitHub is unreachable, showing the last known state. " : ""}
-      {data.error}
+  const unavailable = unavailableLines(data.repos ?? [], receivedAt);
+  const banner = unavailable.length > 0 && (
+    <div
+      role="status"
+      className="mb-4 rounded-md border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-small text-amber-300"
+    >
+      <div>GitHub couldn't list {unavailable.length === 1 ? "this repository" : "these repositories"}:</div>
+      <ul className="mt-1 list-disc pl-5">
+        {unavailable.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
     </div>
   );
 
@@ -113,7 +133,14 @@ export function Inbox() {
     <div className="flex min-h-screen flex-col">
       <InboxTopBar active={active} total={data.rows.length} />
       <div className="mx-auto w-full max-w-6xl px-6 py-6">
-        <div className="mb-4 text-body text-fg-muted">{SUBTITLE}</div>
+        <div className="mb-4 text-body text-fg-muted">
+          {SUBTITLE}
+          {checking && (
+            <span role="status" className="ml-2 text-small text-fg-subtle">
+              {checking}
+            </span>
+          )}
+        </div>
         {banner}
         <FilterBar filters={filters} authors={authors} onChange={setFilters} />
         <div className="overflow-hidden rounded-md border border-border-default">

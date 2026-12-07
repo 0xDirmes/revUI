@@ -37,6 +37,6 @@ Ctrl-C or `SIGTERM` stops Vite and deletes the `Data:` directory.
 
 ## What the demo cannot show
 
-- The inbox at `/` has no rows. It lists PRs through `gh pr list`, which the stub refuses, so the page shows the "GitHub is unreachable" banner.
+- The inbox at `/` has no rows. It lists PRs through `gh pr list`, which the stub refuses, so the page says GitHub couldn't list `example/demo`.
 - PR line counts never load. `/api/pr-change-stats` returns 500.
 - Each PR accepts one submission per run. A second submit returns `idempotent: true`. Restart the demo for a clean store.
