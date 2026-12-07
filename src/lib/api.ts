@@ -66,12 +66,31 @@ export type InboxRow = StackIdentity & {
   omitted: number; // omit verdicts. accepted + omitted === findings means fully decided
 };
 
-// stale = GitHub enumeration failed and we served the last good cache. scopedRepos
-// = in-scope repo count, so zero rows + zero scope reads as first-run, not caught-up.
-export type Inbox = { rows: InboxRow[]; stale: boolean; error?: string; scopedRepos: number };
+// One in-scope repository's GitHub listing. checking: its listing or a commit
+// comparison is outstanding. available: its last listing succeeded. unavailable:
+// its last listing failed, and its rows, if any, are from checkedAt.
+export type RepoStatus = {
+  repo: string;
+  state: "checking" | "available" | "unavailable";
+  checkedAt: string | null;
+  error?: string;
+};
 
-export async function getInbox(): Promise<Inbox> {
-  const res = await fetch("/api/inbox");
+// The server answers with every repository's known rows without waiting for GitHub.
+// stale = some repository's last listing failed. scopedRepos = in-scope repo count,
+// so zero rows + zero scope reads as first-run, not caught-up. version counts GitHub
+// completions; asking with since=version waits briefly for the next one.
+export type Inbox = {
+  rows: InboxRow[];
+  repos?: RepoStatus[];
+  version?: number;
+  stale: boolean;
+  error?: string;
+  scopedRepos: number;
+};
+
+export async function getInbox(since?: number): Promise<Inbox> {
+  const res = await fetch(since === undefined ? "/api/inbox" : `/api/inbox?since=${since}`);
   if (!res.ok) return asError(res);
   return res.json();
 }
