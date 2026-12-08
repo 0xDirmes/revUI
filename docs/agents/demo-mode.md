@@ -37,6 +37,20 @@ Ctrl-C or `SIGTERM` stops Vite and deletes the `Data:` directory.
 
 ## What the demo cannot show
 
-- The inbox at `/` has no rows. It lists PRs through `gh pr list`, which the stub refuses, so the page says GitHub couldn't list `example/demo`.
+- The inbox at `/` has no rows. It lists PRs through `gh pr list`, which the stub refuses, so the page says GitHub couldn't list `example/demo` and that it has never loaded. To see the inbox fill in, use the held GitHub below.
 - PR line counts never load. `/api/pr-change-stats` returns 500.
 - Each PR accepts one submission per run. A second submit returns `idempotent: true`. Restart the demo for a clean store.
+
+## Held GitHub and inbox timing
+
+`scripts/held-github.ts` starts the app on a fresh store with a `gh` that asks the calling process for every answer. A test or script sets each repository's open PRs, or a failure, and holds or releases each kind of read: `list <owner>/<repo>`, `pr <owner>/<repo>/<number>` (line counts, state, draft review), `user` and `compare`. `REVUI_INBOX_TTL_MS` shortens how long a repository's listing stays current (1 s there, 45 s by default), so waiting it out makes the next inbox read start a refresh. `tests/browser/inbox-held-github.spec.ts` drives the inbox this way.
+
+`pnpm timing:inbox` measures two journeys with every GitHub read held and the inbox refresh due, on a fresh server per trial:
+
+```bash
+pnpm timing:inbox --trials 5             # --rows 12, --port 5196, --timeout 10000
+pnpm timing:inbox --app ../revui-before  # another checkout whose server honors REVUI_INBOX_TTL_MS
+```
+
+- **first link**: a fresh navigation to the inbox until its first PR link shows.
+- **return**: on a review, from the click on the header's revUI button until the same review's content shows again, clicking its inbox title as soon as it appears.

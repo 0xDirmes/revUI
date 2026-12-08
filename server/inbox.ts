@@ -13,7 +13,9 @@ import { isMine, isRequested, type Person } from "../src/lib/isMine";
 
 // How long a repository's last listing attempt, success or failure, stays current
 // before a read refreshes it. GitHub enumeration is stale-tolerant; local state is not.
-const TTL_MS = 45_000;
+// REVUI_INBOX_TTL_MS shortens it for browser tests and the timing command, which
+// make a refresh due on purpose.
+const TTL_MS = /^\d+$/.test(process.env.REVUI_INBOX_TTL_MS ?? "") ? Number(process.env.REVUI_INBOX_TTL_MS) : 45_000;
 // The longest a read that asks to wait (since=version) holds its connection for the
 // next completion. Short, so a hung gh can't pin a browser's few connections.
 const WAIT_MS = 5_000;
