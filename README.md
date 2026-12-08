@@ -6,6 +6,8 @@ revUI is a local app for reviewing code-review findings before posting them to G
 
 A producer examines the pull request and writes a findings document. revUI displays that document and handles submission. Use [the producer guide](SETUP.md) to connect your own producer or install the optional [Compound Engineering producer](skill-ce/SKILL.md).
 
+[Jordi’s producer](skill/SKILL.md) uses the separately installed `jordi-review` and `jordi-review-workflow` skills. To use it, link `jordi-review-ui` in your harness’s skills directory to this checkout’s `skill/` folder.
+
 ## Run the demo
 
 Install Node.js 24, Git, and the pnpm version in [package.json](package.json). From the checkout, run:
