@@ -1,9 +1,16 @@
 import type { StackIdentity } from "./inboxStacks";
 import type { FindingsDoc, Verdict } from "../types";
 import type { ReviewEvent } from "./postReview";
+import type { PrChangeStats } from "./changeStats";
+import { createLimiter, createSharedReads } from "./githubReads.ts";
 
 // Single place the browser talks to the backend, so swapping the dev middleware
 // for a standalone server later touches only this file.
+
+// The reads the server answers only from GitHub (PR details, the draft review, the
+// login) run two at a time per tab, so a stalled GitHub can't take every connection
+// to the server. The inbox feed reads one at a time on its own. See githubReads.ts.
+const githubRead = createLimiter(2);
 
 // A prior submission, so the review reopens with its posted link. count is null
 // on reviews posted before the count was recorded. url, count and at are the
@@ -132,7 +139,7 @@ export type PendingReview = { comments: number; url: string; staleError: string 
 export type PreSubmit = { pending: PendingReview | null; headChanged: boolean; prDraft: boolean; ownPr: boolean };
 
 export async function getPendingReview(prKey: string): Promise<PreSubmit> {
-  const res = await fetch(`/api/pending-review?pr=${encodeURIComponent(prKey)}`);
+  const res = await githubRead(() => fetch(`/api/pending-review?pr=${encodeURIComponent(prKey)}`));
   if (!res.ok) return asError(res);
   const body = await res.json();
   return {
@@ -161,15 +168,20 @@ export async function submitReview(
   if (!res.ok) return asError(res);
   return res.json();
 }
-// Current PR diff, independent of locally produced review findings.
-export async function getPrChangeStats(prKey: string): Promise<import("./changeStats").PrChangeStats> {
-  const res = await fetch(`/api/pr-change-stats?pr=${encodeURIComponent(prKey)}`);
-  if (!res.ok) return asError(res);
-  return res.json();
-}
+// Current PR diff and state, independent of locally produced review findings. One
+// read per PR serves its state icon and line counts; the server caches for 45 s too.
+export const getPrChangeStats = createSharedReads(
+  (prKey) =>
+    githubRead(async (): Promise<PrChangeStats> => {
+      const res = await fetch(`/api/pr-change-stats?pr=${encodeURIComponent(prKey)}`);
+      if (!res.ok) return asError(res);
+      return res.json();
+    }),
+  { maxAgeMs: 30_000 },
+);
 
 export async function getMe(): Promise<{ login: string | null }> {
-  const res = await fetch("/api/me");
+  const res = await githubRead(() => fetch("/api/me"));
   if (!res.ok) return { login: null };
   return res.json();
 }

@@ -57,17 +57,19 @@ test("the inbox shows each repository as GitHub lists it, and says which it coul
   await page.goto("/");
 
   await expect(page.getByText("Checking GitHub for example/fast, example/slow…")).toBeVisible();
+  await expect(page.getByText("example/slow: never loaded")).toBeVisible();
   await expect(page.getByText("All caught up")).toHaveCount(0);
 
   await expect.poll(() => release.length).toBe(1);
   release.shift()!();
   await expect(page.getByRole("link", { name: "fast PR 1", exact: true })).toBeVisible();
   await expect(page.getByRole("status").getByText("Checking GitHub for example/slow…")).toBeVisible();
+  await expect(page.getByRole("status").getByText("example/slow: never loaded")).toBeVisible();
 
   await expect.poll(() => release.length).toBe(1);
   release.shift()!();
   const banner = page.getByRole("status").filter({ hasText: "GitHub couldn't list" });
-  await expect(banner).toContainText("example/slow: no PRs loaded yet (HTTP 502: Bad Gateway)");
+  await expect(banner).toContainText("example/slow: never loaded (HTTP 502: Bad Gateway)");
   await expect(page.getByText("Checking GitHub")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "fast PR 1", exact: true })).toBeVisible();
   expect(asked).toEqual(["none", "0", "1"]);

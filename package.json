@@ -19,7 +19,8 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:browser",
     "validate:findings": "node contract/validate.ts",
     "finding": "node scripts/finding.ts",
-    "ce-review": "node scripts/ce-review.ts"
+    "ce-review": "node scripts/ce-review.ts",
+    "timing:inbox": "node scripts/inbox-timing.ts"
   },
   "dependencies": {
     "gemoji": "^8.1.0",
