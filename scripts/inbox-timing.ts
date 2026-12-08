@@ -1,14 +1,16 @@
-// Times the inbox while GitHub is held, against a fresh server per trial:
+// Times the inbox against a fresh server per trial:
 //
 //   pnpm timing:inbox [--trials 3] [--rows 12] [--port 5196] [--app <checkout>]
 //
-// first link: a fresh navigation to the inbox until its first PR link is visible.
+// first link: the first visit to the fresh server's inbox, from navigation until
+//   its first PR link is visible.
 // return: on a review, the click on the header's revUI button until the same
 //   PR's review content is visible again, clicking its inbox title as soon as it shows.
 //
-// Each trial lists every PR once, with PR details never answering, opens one, then holds every GitHub read and
-// waits until the inbox's refresh is due, so both journeys run with the listing,
-// line counts, PR state and draft-review reads all outstanding. A journey that
+// Each trial times the first visit while GitHub lists every PR at once and PR
+// details never answer. It then opens one PR, holds every GitHub read and waits
+// until the inbox's refresh is due, so the return runs with the listing, line
+// counts, PR state and draft-review reads all outstanding. A journey that
 // takes longer than --timeout ms is reported as such. --app serves another
 // checkout (its server must honor REVUI_INBOX_TTL_MS) to measure a baseline.
 import { parseArgs } from "node:util";
@@ -54,7 +56,14 @@ try {
       app.gh.hold("pr ");
       const context = await browser.newContext({ baseURL: app.origin });
       const page = await context.newPage();
-      await page.goto("/", { waitUntil: "commit" });
+      let start = performance.now();
+      const firstLink = await page
+        .goto("/", { waitUntil: "commit" })
+        .then(() => page.locator('a[href^="?pr="]').first().waitFor({ timeout }))
+        .then(
+          () => Math.round(performance.now() - start),
+          () => null,
+        );
       await page.getByRole("link", { name: target.title, exact: true }).waitFor();
       await page.waitForFunction(() => !document.body.textContent?.includes("Checking GitHub"));
 
@@ -63,17 +72,6 @@ try {
       await page.goto(`/?pr=${target.repo}/${target.number}`, { waitUntil: "commit" });
       await page.getByText(FINDING).first().waitFor();
       await page.waitForTimeout(app.ttlMs);
-
-      const fresh = await context.newPage();
-      let start = performance.now();
-      const firstLink = await fresh
-        .goto("/", { waitUntil: "commit" })
-        .then(() => fresh.locator('a[href^="?pr="]').first().waitFor({ timeout }))
-        .then(
-          () => Math.round(performance.now() - start),
-          () => null,
-        );
-      await fresh.close();
 
       start = performance.now();
       const reopen = await page
@@ -106,5 +104,5 @@ function median(xs: Array<number | null>) {
   return show(Number.isFinite(m) ? m : null);
 }
 console.log(
-  `median of ${trials} (${rows} rows, GitHub held): first link ${median(results.map((r) => r.firstLink))}, return ${median(results.map((r) => r.reopen))}`,
+  `median of ${trials} (${rows} rows): first link ${median(results.map((r) => r.firstLink))}, return ${median(results.map((r) => r.reopen))}`,
 );

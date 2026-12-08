@@ -45,12 +45,12 @@ Ctrl-C or `SIGTERM` stops Vite and deletes the `Data:` directory.
 
 `scripts/held-github.ts` starts the app on a fresh store with a `gh` that asks the calling process for every answer. A test or script sets each repository's open PRs, or a failure, and holds or releases each kind of read: `list <owner>/<repo>`, `pr <owner>/<repo>/<number>` (line counts, state, draft review), `user` and `compare`. `REVUI_INBOX_TTL_MS` shortens how long a repository's listing stays current (1 s there, 45 s by default), so waiting it out makes the next inbox read start a refresh. `tests/browser/inbox-held-github.spec.ts` drives the inbox this way.
 
-`pnpm timing:inbox` measures two journeys with every GitHub read held and the inbox refresh due, on a fresh server per trial:
+`pnpm timing:inbox` measures two journeys on a fresh server per trial:
 
 ```bash
 pnpm timing:inbox --trials 5             # --rows 12, --port 5196, --timeout 10000
 pnpm timing:inbox --app ../revui-before  # another checkout whose server honors REVUI_INBOX_TTL_MS
 ```
 
-- **first link**: a fresh navigation to the inbox until its first PR link shows.
-- **return**: on a review, from the click on the header's revUI button until the same review's content shows again, clicking its inbox title as soon as it appears.
+- **first link**: the first visit to the fresh server's inbox, from navigation until its first PR link shows. GitHub lists every PR at once and PR details never answer.
+- **return**: with every GitHub read held and the inbox refresh due, on a review, from the click on the header's revUI button until the same review's content shows again, clicking its inbox title as soon as it appears.
