@@ -5,7 +5,7 @@ let hp: Promise<Highlighter> | null = null;
 function getHighlighter() {
   hp ??= createHighlighter({
     themes: ["github-dark", "github-light"],
-    langs: ["ts", "tsx", "js", "json", "bash", "diff", "yaml", "go", "solidity"],
+    langs: ["ts", "tsx", "js", "json", "bash", "diff", "yaml", "go", "solidity", "prisma"],
   });
   return hp;
 }
