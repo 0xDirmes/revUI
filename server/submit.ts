@@ -4,7 +4,9 @@
 // (`afterSubmits`) and comes after all of them posts only the findings decided
 // since as a Comment, pinned to the reviewed commit even though the head has
 // moved, whether the earlier submit commented or approved; with nothing newly
-// decided it is refused. Any other repeat is answered with the
+// decided it is refused. An Approve that comes after all of them and names the
+// pull request's current head (`approveHead`) posts an approval pinned to that
+// head, with whatever was decided since. Any other repeat is answered with the
 // review it repeats, so a retry (a resumed caller, a double click)
 // never posts twice.
 import { existsSync } from "node:fs";
@@ -27,6 +29,8 @@ import {
 import { buildToneDeltas } from "../src/lib/toneDeltas";
 import { requestFacts } from "../src/lib/originCheck";
 import { ADD_THREAD, SUBMIT_DRAFT, fetchDraft, ghGraphql, postReviewWithRetry, readPr } from "./githubReview";
+
+const FULL_SHA = /^[0-9a-f]{40}$/;
 
 export async function handleSubmit(req: any, res: any, u: URL) {
   const body = await readBody(req);
@@ -58,12 +62,14 @@ export async function handleSubmit(req: any, res: any, u: URL) {
     const history = submitHistory(prior);
     // The findings a later submit posts; null for the run's first submit.
     let since: string[] | null = null;
+    // The head a later approval is pinned to; null for any other submit.
+    let approveHead: string | null = null;
     if (prior) {
       const seen = Number.isInteger(body.afterSubmits) ? (body.afterSubmits as number) : 0;
-      if (seen === 0 || seen < history.length || event !== "COMMENT") {
+      if (seen === 0 || seen < history.length || (event === "APPROVE" && body.approveHead === undefined)) {
         const answer = history[Math.min(seen, history.length - 1)];
         return send(res, 200, {
-          event: prior.event,
+          event: answer.event ?? prior.event,
           dryRun: false,
           posted: answer.count ?? 0,
           url: answer.url ?? null,
@@ -72,8 +78,14 @@ export async function handleSubmit(req: any, res: any, u: URL) {
         });
       }
       if (seen > history.length) return send(res, 409, { error: "This run has fewer submits. Reload and try again." });
+      if (event === "APPROVE") {
+        if (typeof body.approveHead !== "string" || !FULL_SHA.test(body.approveHead))
+          return send(res, 400, { error: "approveHead must be a full commit SHA" });
+        approveHead = body.approveHead;
+      }
       since = decidedSince(doc, verdicts, prior);
-      if (!since.length)
+      // An approval is worth posting with nothing newly decided.
+      if (!since.length && !approveHead)
         return send(res, 409, {
           error: "Nothing new to submit: no finding was decided since the last submit.",
           nothingNew: true,
@@ -94,6 +106,7 @@ export async function handleSubmit(req: any, res: any, u: URL) {
     // already passed checkOrigin, so it is the page the reviewer is on.
     const appOrigin = process.env.REVUI_APP_ORIGIN ?? requestFacts(req).origin;
     const review = buildReview(scope, verdicts, event, COMMENT_PREFIX, appOrigin);
+    if (approveHead) review.commit_id = approveHead;
     if (process.env.REVUI_REVIEW_SUMMARY === "0") delete review.body;
     // With nothing accepted, the body alone is the posted review.
     if (event === "COMMENT" && !review.comments.length && !review.body)
@@ -113,12 +126,16 @@ export async function handleSubmit(req: any, res: any, u: URL) {
           return send(res, 409, {
             error: "The PR head changed since this review. Regenerate the review before submitting comments.",
           });
+        if (approveHead && pr.head?.sha !== approveHead)
+          return send(res, 409, {
+            error: "approveHead is not the pull request's current head. Check the new head and try again.",
+          });
         // Draft PRs can be approved; the submit dialog warns instead.
         if (event === "APPROVE" && pr.state !== "open")
           return send(res, 409, { error: "Only open PRs can be approved." });
         if (event === "APPROVE" && ownPr)
           return send(res, 409, { error: "You can't approve your own PR. GitHub doesn't allow it." });
-        // Approvals still allow a newer head and stay pinned to doc.headSha.
+        // A first approval allows a newer head and stays pinned to doc.headSha.
         // Comments also pin that SHA in case the head moves after this check.
       } catch (e: any) {
         return send(res, 502, {
@@ -221,7 +238,7 @@ export async function handleSubmit(req: any, res: any, u: URL) {
     try {
       const at = new Date().toISOString();
       const decided = scope.findings.filter((f) => verdicts[f.id]).map((f) => f.id);
-      const submit: SubmitRecord = { url, count: review.comments.length, at, decided };
+      const submit: SubmitRecord = { url, count: review.comments.length, at, decided, event };
       const urls = { ...prior?.comments, ...comments };
       await writeJsonAtomic(join(dir, "posted.json"), {
         event,

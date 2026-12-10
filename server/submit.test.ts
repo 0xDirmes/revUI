@@ -136,6 +136,111 @@ test("after an approval, a later submit posts the findings decided since as a co
   assert.equal((await s.record(dir)).submits.length, 2);
 });
 
+test("a run with a posted comment review approves the new head through approveHead", async (t) => {
+  // GIVEN: a run submitted once as a Comment with F1 accepted and F2 pending.
+  const s = await submitServer(t);
+  const dir = await s.publish(1, [s.finding("F1", "Bug"), s.finding("F2", "Ask")]);
+  const first = { F1: { decision: "accept" } };
+  await s.post("/api/submit", { prKey: "o/r/1", runId: "run-1", verdicts: first });
+
+  // WHEN: the author pushes a fix and the reviewer approves the new head, naming it.
+  const fixed = "c".repeat(40);
+  await s.head(fixed);
+  const approve = { prKey: "o/r/1", runId: "run-1", verdicts: first, event: "APPROVE", afterSubmits: 1 };
+  const approved = await s.post("/api/submit", { ...approve, approveHead: fixed });
+
+  // THEN: an Approve review with the body alone is pinned to the new head, and the
+  // run records it as its second submit, with its event.
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  assert.equal(approved.body.idempotent, undefined);
+  assert.equal(approved.body.submits, 2);
+  const [, review] = await s.posted();
+  assert.deepEqual(review, { event: "APPROVE", commit_id: fixed, body: `Approved with ${s.link}/1).`, comments: [] });
+  const record = await s.record(dir);
+  assert.equal(record.event, "APPROVE");
+  assert.deepEqual(
+    record.submits.map((r: { event: string; decided: string[] }) => [r.event, r.decided]),
+    [
+      ["COMMENT", ["F1"]],
+      ["APPROVE", []],
+    ],
+  );
+
+  // WHEN: the approval is repeated, and the first submit is repeated.
+  const repeated = await s.post("/api/submit", { ...approve, approveHead: fixed });
+  const firstAgain = await s.post("/api/submit", { prKey: "o/r/1", runId: "run-1", verdicts: first });
+
+  // THEN: each is answered with the review it repeats, and nothing more is posted.
+  assert.deepEqual(
+    [repeated.body.idempotent, repeated.body.url, repeated.body.event],
+    [true, approved.body.url, "APPROVE"],
+  );
+  assert.deepEqual([firstAgain.body.idempotent, firstAgain.body.event], [true, "COMMENT"]);
+  assert.equal((await s.posted()).length, 2);
+});
+
+test("an approval through approveHead carries the findings decided since the last submit", async (t) => {
+  // GIVEN: a run submitted once as a Comment with F1 accepted, then F2 accepted and F3 omitted.
+  const s = await submitServer(t);
+  const dir = await s.publish(1, [s.finding("F1", "Bug"), s.finding("F2", "Ask"), s.finding("F3", "Also ask")]);
+  const first = { F1: { decision: "accept" } };
+  await s.post("/api/submit", { prKey: "o/r/1", runId: "run-1", verdicts: first });
+  const later = { ...first, F2: { decision: "accept" }, F3: { decision: "omit", reason: "Dev-only." } };
+
+  // WHEN: the reviewer approves the current head.
+  const approved = await s.post("/api/submit", {
+    prKey: "o/r/1",
+    runId: "run-1",
+    verdicts: later,
+    event: "APPROVE",
+    afterSubmits: 1,
+    approveHead: "a".repeat(40),
+  });
+
+  // THEN: the approval posts F2's comment and F3's omitted line.
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  const [, review] = await s.posted();
+  assert.equal(review.event, "APPROVE");
+  assert.equal(review.commit_id, "a".repeat(40));
+  assert.equal(review.comments.length, 1);
+  assert.match(review.comments[0].body, /<!-- revui finding=F2 run=run-1 -->$/);
+  assert.equal(review.body, `Approved with ${s.link}/1).\n\nOmitted:\n- Also ask (\`a.ts:3\`): Dev-only.`);
+  assert.deepEqual(
+    (await s.record(dir)).submits.map((r: { decided: string[] }) => r.decided),
+    [["F1"], ["F2", "F3"]],
+  );
+});
+
+test("a later approval is refused for a stale head, ignored without approveHead, and not posted in a dry run", async (t) => {
+  // GIVEN: a run submitted once as a Comment, and a PR whose head has moved on.
+  const s = await submitServer(t);
+  const dir = await s.publish(1, [s.finding("F1", "Bug")]);
+  const first = { F1: { decision: "accept" } };
+  const commented = await s.post("/api/submit", { prKey: "o/r/1", runId: "run-1", verdicts: first });
+  await s.head("c".repeat(40));
+  const approve = { prKey: "o/r/1", runId: "run-1", verdicts: first, event: "APPROVE", afterSubmits: 1 };
+
+  // WHEN: the reviewer approves a head that is not current, approves without
+  // approveHead, names a malformed head, and approves the current head in a dry run.
+  const stale = await s.post("/api/submit", { ...approve, approveHead: "a".repeat(40) });
+  const without = await s.post("/api/submit", approve);
+  const malformed = await s.post("/api/submit", { ...approve, approveHead: "c".repeat(7) });
+  const dry = await s.post("/api/submit", { ...approve, approveHead: "c".repeat(40), dryRun: true });
+
+  // THEN: the stale head is refused, the plain Approve answers the posted Comment as
+  // before, the malformed head is refused, and the dry run returns the approval
+  // it would post. Only the first Comment reached GitHub, and the run has one submit.
+  assert.equal(stale.status, 409);
+  assert.match(stale.body.error, /current head/);
+  assert.deepEqual([without.status, without.body.idempotent, without.body.url], [200, true, commented.body.url]);
+  assert.equal(malformed.status, 400);
+  assert.equal(dry.status, 200, JSON.stringify(dry.body));
+  assert.equal(dry.body.dryRun, true);
+  assert.deepEqual([dry.body.payload.event, dry.body.payload.commit_id], ["APPROVE", "c".repeat(40)]);
+  assert.equal((await s.posted()).length, 1);
+  assert.equal((await s.record(dir)).submits.length, 1);
+});
+
 test("human edits and clears survive a saved triage decision and the submitted review uses those decisions", async (t) => {
   const s = await submitServer(t);
   await s.publish(

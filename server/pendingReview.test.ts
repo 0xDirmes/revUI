@@ -103,9 +103,15 @@ else console.log(JSON.stringify(state.reviews));
   assert.equal(await pending(), null);
   assert.match((await submit()).body.error, /draft review on GitHub is gone/);
 
-  // The dialog reports changed heads. Failed lookups are retried at submission.
+  // The dialog reports changed heads and the current one. Failed lookups are retried at submission.
   await setState({ reviews: [], pr: { head: { sha: "c".repeat(40) } } });
-  assert.deepEqual(await preSubmit(), { pending: null, headChanged: true, prDraft: false, ownPr: false });
+  assert.deepEqual(await preSubmit(), {
+    pending: null,
+    headChanged: true,
+    headSha: "c".repeat(40),
+    prDraft: false,
+    ownPr: false,
+  });
   await setState({ reviews: [], pr: { head: { sha: doc.headSha } } });
   assert.equal((await preSubmit()).headChanged, false);
   await setState({ reviews: [], pr: { head: { sha: doc.headSha }, draft: true } });

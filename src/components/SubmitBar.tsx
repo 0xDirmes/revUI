@@ -73,6 +73,8 @@ export function SubmitBar({
   const event = toPost === 0 ? "APPROVE" : (chosen ?? "COMMENT");
   const ref = `${doc.pr.owner}/${doc.pr.repo}#${doc.pr.number}`;
   const cantApprove = event === "APPROVE" && ownPr;
+  // A run whose latest submit commented can still be approved, at the PR's current head.
+  const canApproveLater = !!current && current.event !== "APPROVE";
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- a verdict change cancels a pending confirm
@@ -161,7 +163,7 @@ export function SubmitBar({
       {phase.state === "done" ? (
         <>
           <Result result={phase.result} onReset={() => setPhase({ state: "idle" })} />
-          {!phase.result.dryRun && since.length > 0 && (
+          {!phase.result.dryRun && (since.length > 0 || canApproveLater) && (
             <LaterSubmit
               flushVerdicts={flushVerdicts}
               doc={doc}
@@ -169,6 +171,7 @@ export function SubmitBar({
               verdicts={verdicts}
               since={since}
               afterSubmits={delivered.submits}
+              canApprove={canApproveLater}
               onDone={async (result) => {
                 await settle(result);
                 setPhase({ state: "done", result });

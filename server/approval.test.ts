@@ -190,7 +190,13 @@ if (process.argv.includes('POST')) {
   assert.equal((await preSubmit()).ownPr, false);
   // A failed PR read leaves the dialog's warnings and gates off; the server still checks.
   await setState({ user: { login: "reviewer" }, draft: true, readError: true });
-  assert.deepEqual(await preSubmit(), { pending: null, headChanged: false, prDraft: false, ownPr: false });
+  assert.deepEqual(await preSubmit(), {
+    pending: null,
+    headChanged: false,
+    headSha: null,
+    prDraft: false,
+    ownPr: false,
+  });
   // When GitHub rejects anyway, its reason (on gh's stdout) reaches the reviewer.
   await setState({ error: "Review Can not approve your own pull request" });
   const rejected = await submit();
