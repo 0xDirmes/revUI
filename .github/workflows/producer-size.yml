@@ -1,0 +1,33 @@
+name: Producer size
+
+on:
+  pull_request:
+    paths:
+      - skill/SKILL.md
+      - .github/workflows/producer-size.yml
+
+permissions:
+  contents: read
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Check the jordi-review-ui entry file size
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          file=skill/SKILL.md
+          # Initial import ceiling. Later PRs inherit the size on their base.
+          limit=22973
+          if [ -n "$(git ls-tree "$BASE_SHA" -- "$file")" ]; then
+            limit=$(git cat-file -s "$BASE_SHA:$file")
+          fi
+          bytes=$(wc -c < "$file")
+          if [ "$bytes" -gt "$limit" ]; then
+            echo "$file grew to $bytes bytes (limit $limit). Move new detail into a companion document."
+            exit 1
+          fi
