@@ -26,8 +26,16 @@ const row = (number: number, headRefName: string, baseRefName: string) => ({
 });
 
 const exits: { name: string; leave: (page: Page) => Promise<unknown> }[] = [
-  { name: "H", leave: (page) => page.keyboard.press("h") },
-  { name: "the revUI home button", leave: (page) => page.getByRole("button", { name: /^revUI/ }).click() },
+  // Returning to the inbox saves first, then leaves.
+  { name: "H", leave: (page) => page.keyboard.press("h").then(() => page.waitForURL("/")) },
+  {
+    name: "the revUI home button",
+    leave: (page) =>
+      page
+        .getByRole("button", { name: /^revUI/ })
+        .click()
+        .then(() => page.waitForURL("/")),
+  },
   { name: "the → key", leave: (page) => page.keyboard.press("ArrowRight") },
   { name: "the ← key", leave: (page) => page.keyboard.press("ArrowLeft") },
   { name: "the stack link", leave: (page) => page.getByRole("link", { name: "Next PR in stack" }).click() },

@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
-import { getInbox, type InboxRow } from "../lib/api";
+import type { InboxRow } from "../lib/api";
+import { inboxFeed } from "../lib/inboxFeed";
 import { groupInbox } from "../lib/inboxStacks";
 
 // The ← and → shortcuts drive the links from the single listener in App. Each
@@ -9,14 +10,16 @@ export type StackHandle = { next: () => void; prev: () => void };
 const href = (row: InboxRow) => `/?pr=${row.prKey}`;
 
 // Previous/next PR in this PR's stack, as the inbox groups it. Hidden when the
-// PR isn't stacked (or the inbox can't be read).
+// PR isn't stacked (or the inbox can't be read). It fills in as GitHub lists the
+// stack's repository.
 export function StackNav({ prKey, ref }: { prKey: string; ref?: Ref<StackHandle> }) {
   const [stack, setStack] = useState<InboxRow[]>([]);
   useEffect(() => {
-    getInbox().then(
-      ({ rows }) => setStack(groupInbox(rows).find((g) => g.rows.some((r) => r.prKey === prKey))?.rows ?? []),
-      () => {},
+    const unsubscribe = inboxFeed.subscribe(({ rows }) =>
+      setStack(groupInbox(rows).find((g) => g.rows.some((r) => r.prKey === prKey))?.rows ?? []),
     );
+    inboxFeed.refresh();
+    return unsubscribe;
   }, [prKey]);
   const i = stack.findIndex((r) => r.prKey === prKey);
   const go = (row: InboxRow | undefined) => {

@@ -119,6 +119,16 @@ function Review() {
     };
   }, [verdicts, flush]);
 
+  // Back to the inbox once the last decision is saved, so the inbox's first read
+  // already counts it. A failed save still leaves, and pagehide retries it.
+  const goHome = useCallback(() => {
+    void flush()
+      .catch(() => {})
+      .finally(() => {
+        window.location.href = "/";
+      });
+  }, [flush]);
+
   const setVerdict = useCallback((id: string, v: Verdict | undefined) => {
     dirty.current[id] = v ?? null;
     setVerdicts((prev) => {
@@ -201,7 +211,7 @@ function Review() {
           stackRef.current?.prev();
           break;
         case "home":
-          window.location.href = "/";
+          goHome();
           break;
         case "help":
           setHelpOpen(true);
@@ -210,7 +220,7 @@ function Review() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ready, next, prev, setSidebarCollapsed]);
+  }, [ready, next, prev, setSidebarCollapsed, goHome]);
 
   if (load.status === "loading") return <Centered>Loading review…</Centered>;
   if (load.status === "error")
@@ -243,6 +253,7 @@ function Review() {
         next={next}
         verdicts={verdicts}
         flushVerdicts={flush}
+        goHome={goHome}
         setVerdict={setVerdict}
         verdictRef={verdictRef}
         stackRef={stackRef}

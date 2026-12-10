@@ -45,8 +45,10 @@ export function createRevuiApi() {
 
     try {
       // The home inbox: cross-PR list of what needs me, driven by GitHub assignment.
+      // ?since=<version> waits briefly for the next GitHub completion after that version.
       if (u.pathname === "/api/inbox" && req.method === "GET") {
-        return send(res, 200, await buildInbox());
+        const since = u.searchParams.get("since");
+        return send(res, 200, await buildInbox({ since: since && /^\d+$/.test(since) ? Number(since) : undefined }));
       }
 
       if (u.pathname === "/api/me" && req.method === "GET") {
