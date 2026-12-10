@@ -4,7 +4,14 @@
 // app and other consumers agree on what is already submitted and what is pending.
 import type { Verdict } from "./schema.ts";
 
-export type SubmitRecord = { url: string | null; count: number | null; at: string | null; decided?: string[] };
+export type SubmitRecord = {
+  url: string | null;
+  count: number | null;
+  at: string | null;
+  decided?: string[];
+  // The review's event. Records from before events were kept leave it out.
+  event?: "COMMENT" | "APPROVE";
+};
 // posted.json: the latest submit's fields, every comment URL so far, and the history.
 export type Delivery = SubmitRecord & { submits?: SubmitRecord[] };
 
@@ -15,8 +22,8 @@ type Verdicts = Record<string, Verdict | undefined>;
 export function submitHistory(posted: Delivery | null | undefined): SubmitRecord[] {
   if (!posted) return [];
   if (Array.isArray(posted.submits)) return posted.submits;
-  const { url = null, count = null, at = null, decided } = posted;
-  return [{ url, count, at, ...(decided && { decided }) }];
+  const { url = null, count = null, at = null, decided, event } = posted;
+  return [{ url, count, at, ...(decided && { decided }), ...(event && { event }) }];
 }
 
 // The findings an earlier submit decided. A submit recorded without its findings

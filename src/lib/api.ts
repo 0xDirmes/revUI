@@ -108,9 +108,16 @@ export type SubmitResult = {
 export type PendingReview = { comments: number; url: string; staleError: string | null };
 
 // headChanged: the PR head moved past the reviewed commit. Blocks comments; approvals remain pinned to the reviewed commit.
+// headSha: the PR's current head, null when GitHub couldn't be read. A later approval is pinned to it.
 // prDraft: the PR itself is a draft. A warning, never a gate.
 // ownPr: the signed-in user opened the PR, and GitHub refuses an author's approval.
-export type PreSubmit = { pending: PendingReview | null; headChanged: boolean; prDraft: boolean; ownPr: boolean };
+export type PreSubmit = {
+  pending: PendingReview | null;
+  headChanged: boolean;
+  headSha: string | null;
+  prDraft: boolean;
+  ownPr: boolean;
+};
 
 export async function getPendingReview(prKey: string): Promise<PreSubmit> {
   const res = await fetch(`/api/pending-review?pr=${encodeURIComponent(prKey)}`);
@@ -119,6 +126,7 @@ export async function getPendingReview(prKey: string): Promise<PreSubmit> {
   return {
     pending: body.pending,
     headChanged: body.headChanged === true,
+    headSha: typeof body.headSha === "string" ? body.headSha : null,
     prDraft: body.prDraft === true,
     ownPr: body.ownPr === true,
   };
@@ -133,11 +141,22 @@ export async function submitReview(
   mergePending = false,
   // Set for a later submit: the run's submits so far. It posts only the findings decided since.
   afterSubmits?: number,
+  // Set for a later approval: the PR head it approves, which must still be current.
+  approveHead?: string,
 ): Promise<SubmitResult> {
   const res = await fetch("/api/submit", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ prKey, runId, expectedVerdicts: verdicts, dryRun, event, mergePending, afterSubmits }),
+    body: JSON.stringify({
+      prKey,
+      runId,
+      expectedVerdicts: verdicts,
+      dryRun,
+      event,
+      mergePending,
+      afterSubmits,
+      approveHead,
+    }),
   });
   if (!res.ok) return asError(res);
   return res.json();

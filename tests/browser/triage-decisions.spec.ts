@@ -102,6 +102,41 @@ test("after a submit, findings decided since are submitted again on their own", 
   await expect(page.getByRole("main").locator(`a[href="${comment}"]`)).toHaveText("View on GitHub");
 });
 
+test("after a comment submit, the reviewer approves the PR at its current head", async ({ page, request }) => {
+  // GIVEN: a run submitted once as a Comment, on a PR whose head has moved on.
+  await openTriaged(page, request, 14033, { posted: true });
+  const findingsUrl = `/api/findings?pr=${encodeURIComponent("example/demo/14033")}`;
+  const findings = await (await request.get(findingsUrl)).json();
+  const head = "c".repeat(40);
+  await page.route("**/api/pending-review*", (route) =>
+    route.fulfill({ json: { pending: null, headChanged: true, headSha: head, prDraft: false, ownPr: false } }),
+  );
+  const approval = "https://github.com/x#pullrequestreview-9";
+  let sent: { event?: string; approveHead?: string; afterSubmits?: number } | undefined;
+  await page.route("**/api/submit", async (route) => {
+    sent = route.request().postDataJSON();
+    const posted = { event: "APPROVE", url: approval, count: 0, at: null, submits: 2, decided: ["F1"] };
+    await page.route(
+      (url) => url.pathname + url.search === findingsUrl,
+      (r) => r.fulfill({ json: { ...findings, posted } }),
+    );
+    await route.fulfill({ json: { event: "APPROVE", dryRun: false, posted: 0, url: approval, submits: 2 } });
+  });
+
+  // WHEN: the reviewer approves and confirms the current head.
+  await page.getByRole("button", { name: "Approve PR" }).click();
+  await expect(page.getByText("The PR has new commits since this review.")).toBeVisible();
+  await expect(page.getByText(/at its current head ccccccc/)).toBeVisible();
+  await page.screenshot({ path: "test-results/triage-decisions-later-approve.png" });
+  await page.getByRole("button", { name: "Confirm approval" }).click();
+
+  // THEN: the request approves that head after the first submit, the bar links the
+  // approval, and approving is no longer offered.
+  await expect(page.getByRole("link", { name: /Approved — view review/ })).toHaveAttribute("href", approval);
+  expect(sent).toMatchObject({ event: "APPROVE", approveHead: head, afterSubmits: 1 });
+  await expect(page.getByRole("button", { name: "Approve PR" })).toHaveCount(0);
+});
+
 test("a submit answered with a review posted elsewhere offers this tab's decisions again", async ({
   page,
   request,

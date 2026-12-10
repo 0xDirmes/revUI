@@ -182,23 +182,25 @@ export function createRevuiApi() {
           if (!okSegment(owner) || !okSegment(repo))
             return send(res, 422, { error: "findings.json has invalid pr coordinates" });
           // Best-effort for the dialog; live comment submission rechecks the head.
-          const [found, { headChanged, prDraft, ownPr }] = await Promise.all([
+          const [found, { headChanged, headSha, prDraft, ownPr }] = await Promise.all([
             fetchDraft(owner, repo, number),
             readPr(owner, repo, number).then(
               ({ pr, ownPr }) => {
                 const sha = pr.head?.sha;
                 return {
                   headChanged: !!doc.headSha && typeof sha === "string" && sha !== doc.headSha,
+                  headSha: typeof sha === "string" ? sha : null,
                   prDraft: pr.draft === true,
                   ownPr,
                 };
               },
-              () => ({ headChanged: false, prDraft: false, ownPr: false }),
+              () => ({ headChanged: false, headSha: null, prDraft: false, ownPr: false }),
             ),
           ]);
-          if (!found) return send(res, 200, { pending: null, headChanged, prDraft, ownPr });
+          if (!found) return send(res, 200, { pending: null, headChanged, headSha, prDraft, ownPr });
           return send(res, 200, {
             headChanged,
+            headSha,
             prDraft,
             ownPr,
             pending: {
