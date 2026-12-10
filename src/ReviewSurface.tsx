@@ -325,7 +325,7 @@ export function ReviewSurface({
                     <ReviewOverview doc={doc} findings={findings} onFinding={setCurrentId} unreviewed={unreviewed} />
                   ))
                 ) : (
-                  <div className="mx-auto max-w-3xl px-8 py-8">
+                  <div className="mx-auto max-w-[70rem] px-8 py-8">
                     <h1 className="text-title font-semibold leading-tight text-fg-emphasis">
                       {renderInline(finding.title)}
                     </h1>
