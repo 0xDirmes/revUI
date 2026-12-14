@@ -40,6 +40,10 @@ test("on a phone, swiping right accepts a finding and swiping left omits the nex
     .toMatchObject({ decision: "omit" });
   const saved = await (await request.get("/api/findings?pr=example/demo/860")).json();
   expect(saved.verdicts[doc.findings[0].id]).toMatchObject({ decision: "accept" });
+  // Deciding the last finding opens the page to post the review.
+  await swipe(page, 100, 300);
+  await expect(page.getByRole("heading", { level: 1, name: "Finish review" })).toBeVisible();
+  await expect(page.getByText("3 of 3 findings decided.")).toBeVisible();
 });
 
 test("a short or vertical drag decides nothing", async ({ page, request }) => {

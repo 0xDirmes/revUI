@@ -193,43 +193,17 @@ export const VerdictActions = forwardRef<
     />
   );
 
-  const seg = "flex items-center gap-1.5 px-3 py-1.5 text-body font-medium transition-colors";
-  // The hint inverts on the selected button so it stays legible on the fill.
-  const key = (k: string, on: boolean) => (
-    <kbd
-      className={`ml-0.5 rounded border px-1 font-mono [@media(pointer:coarse)]:hidden text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
-    >
-      {k}
-    </kbd>
-  );
+  const key = (k: string, on: boolean) => <Key k={k} on={on} />;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <div
-          role="group"
-          aria-label="Verdict"
-          className="inline-flex divide-x divide-border-default overflow-hidden rounded-md border border-border-default bg-canvas-subtle"
-        >
-          <button
-            className={`${seg} ${decided === "accept" ? "bg-green-600 text-fg-on-emphasis" : "text-green-400 hover:bg-green-600/15"}`}
-            onClick={accept}
-          >
-            <Octicon name="check" className="h-3.5 w-3.5" /> Accept {key("A", decided === "accept")}
-          </button>
-          <button
-            className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
-            onClick={startModify}
-          >
-            <Octicon name="pencil" className="h-3.5 w-3.5" /> Edit {key("E", decided === "modify")}
-          </button>
-          <button
-            className={`${seg} ${decided === "omit" ? "bg-fg-subtle text-fg-on-emphasis" : "text-fg-secondary hover:bg-canvas-hover"}`}
-            onClick={submitOmit}
-          >
-            <Octicon name="x" className="h-3.5 w-3.5" /> {decided === "omit" ? "Omitted" : "Omit"}{" "}
-            {key("X", decided === "omit")}
-          </button>
-        </div>
+        <VerdictButtons
+          decided={decided}
+          onAccept={accept}
+          onEdit={startModify}
+          onOmit={submitOmit}
+          className="hidden md:inline-flex"
+        />
         {decided === "omit" && (
           <>
             <button className="text-small text-blue-400 hover:underline" onClick={startFeedback}>
@@ -253,3 +227,60 @@ export const VerdictActions = forwardRef<
     </div>
   );
 });
+
+// The hint inverts on the selected button so it stays legible on the fill.
+function Key({ k, on }: { k: string; on: boolean }) {
+  return (
+    <kbd
+      className={`ml-0.5 rounded border px-1 font-mono [@media(pointer:coarse)]:hidden text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
+    >
+      {k}
+    </kbd>
+  );
+}
+
+// Inline under the finding on wide screens; full width along the bottom on a phone.
+export function VerdictButtons({
+  decided,
+  onAccept,
+  onEdit,
+  onOmit,
+  className,
+  wide = false,
+}: {
+  decided?: Verdict["decision"];
+  onAccept: () => void;
+  onEdit: () => void;
+  onOmit: () => void;
+  className: string;
+  wide?: boolean;
+}) {
+  const seg = `flex items-center gap-1.5 px-3 text-body font-medium transition-colors ${wide ? "flex-1 justify-center py-3" : "py-1.5"}`;
+  return (
+    <div
+      role="group"
+      aria-label="Verdict"
+      className={`${className} divide-x divide-border-default overflow-hidden rounded-md border border-border-default bg-canvas-subtle`}
+    >
+      <button
+        className={`${seg} ${decided === "accept" ? "bg-green-600 text-fg-on-emphasis" : "text-green-400 hover:bg-green-600/15"}`}
+        onClick={onAccept}
+      >
+        <Octicon name="check" className="h-3.5 w-3.5" /> Accept <Key k="A" on={decided === "accept"} />
+      </button>
+      <button
+        className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
+        onClick={onEdit}
+      >
+        <Octicon name="pencil" className="h-3.5 w-3.5" /> Edit <Key k="E" on={decided === "modify"} />
+      </button>
+      <button
+        className={`${seg} ${decided === "omit" ? "bg-fg-subtle text-fg-on-emphasis" : "text-fg-secondary hover:bg-canvas-hover"}`}
+        onClick={onOmit}
+      >
+        <Octicon name="x" className="h-3.5 w-3.5" /> {decided === "omit" ? "Omitted" : "Omit"}{" "}
+        <Key k="X" on={decided === "omit"} />
+      </button>
+    </div>
+  );
+}

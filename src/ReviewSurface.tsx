@@ -10,7 +10,7 @@ import { Collapsible } from "./components/Collapsible";
 import { SupportingEvidence } from "./components/SupportingEvidence";
 import { Verification } from "./components/Verification";
 import { FindingSource } from "./components/FindingSource";
-import { VerdictActions, type VerdictHandle } from "./components/VerdictActions";
+import { VerdictActions, VerdictButtons, type VerdictHandle } from "./components/VerdictActions";
 import { ShortcutBar } from "./components/ShortcutBar";
 import { StackNav, type StackHandle } from "./components/StackNav";
 import { OpenInGitHub } from "./components/OpenInGitHub";
@@ -218,10 +218,17 @@ export function ReviewSurface({
   // detail first; the desktop collapse setting doesn't apply.
   const narrow = useNarrow();
   const [listOpen, setListOpen] = useState(false);
+  // On a phone, Submit gets its own page, opened after the last finding.
+  const [submitOpen, setSubmitOpen] = useState(false);
   const select = (id: string) => {
     lastClicked.current = id;
     setCurrentId(id);
     setListOpen(false);
+    setSubmitOpen(false);
+  };
+  const advance = () => {
+    if (narrow && currentId === findings.at(-1)?.id) setSubmitOpen(true);
+    else next();
   };
   const collapsed = !narrow && !!setSidebarCollapsed && sidebarCollapsed;
   // Swipe a finding right to accept it or left to omit it, like the A and X keys.
@@ -246,7 +253,7 @@ export function ReviewSurface({
   return (
     <ExpandProvider signal={expand}>
       <FindingsDocProvider value={doc}>
-        <div className="flex h-screen flex-col">
+        <div className="flex h-dvh flex-col">
           <TopBar
             doc={doc}
             prKey={prKey}
@@ -333,9 +340,20 @@ export function ReviewSurface({
               {collapsed && !unreviewed && (
                 <ShowToSubmit toPost={tally.accepted + tally.modified} onExpand={() => setSidebarCollapsed?.(false)} />
               )}
-              <div className={expandedOnly}>
+              {narrow && !unreviewed && !prototypeFooter && (
+                <button
+                  onClick={() => {
+                    setSubmitOpen(true);
+                    setListOpen(false);
+                  }}
+                  className="m-3 rounded-md bg-green-600 py-3 text-body font-medium text-fg-on-emphasis"
+                >
+                  Finish review
+                </button>
+              )}
+              <div className={narrow ? "hidden" : expandedOnly}>
                 {prototypeFooter ??
-                  (!unreviewed && (
+                  (!unreviewed && !narrow && (
                     <SubmitBar
                       flushVerdicts={flushVerdicts}
                       doc={doc}
@@ -353,16 +371,34 @@ export function ReviewSurface({
               {swipe.dx !== 0 && (
                 <div
                   aria-hidden
-                  style={{ opacity: swipe.progress }}
-                  className={`pointer-events-none fixed top-20 z-10 rounded-md px-3 py-1.5 text-body font-semibold ${
-                    swipe.dx > 0 ? "left-4 bg-green-600 text-white" : "right-4 bg-fg-subtle text-fg-on-emphasis"
+                  style={{ width: Math.abs(swipe.dx), opacity: 0.4 + 0.6 * swipe.progress }}
+                  className={`pointer-events-none fixed inset-y-0 z-10 flex items-center justify-center overflow-hidden text-body font-semibold text-white ${
+                    swipe.dx > 0 ? "left-0 bg-green-600" : "right-0 bg-red-600"
                   }`}
                 >
                   {swipe.dx > 0 ? "Accept" : "Omit"}
                 </div>
               )}
               <div key={currentId} className="min-h-0 flex-1 overflow-y-auto">
-                {!finding ? (
+                {narrow && submitOpen ? (
+                  <div className="space-y-4 px-4 py-5">
+                    <h1 className="text-title font-semibold text-fg-emphasis">Finish review</h1>
+                    <p className="text-body text-fg-secondary">
+                      {done} of {findings.length} findings decided.
+                    </p>
+                    <SubmitBar
+                      flushVerdicts={flushVerdicts}
+                      doc={doc}
+                      prKey={prKey}
+                      verdicts={verdicts}
+                      posted={posted}
+                      onPosted={onPosted}
+                    />
+                    <button className="text-small text-blue-400 hover:underline" onClick={() => setSubmitOpen(false)}>
+                      Back to findings
+                    </button>
+                  </div>
+                ) : !finding ? (
                   (prototypeLead?.detail ?? (
                     <ReviewOverview doc={doc} findings={findings} onFinding={setCurrentId} unreviewed={unreviewed} />
                   ))
@@ -389,7 +425,7 @@ export function ReviewSurface({
                         posted={posted}
                         commentPrefix={commentPrefix}
                         onVerdict={(v) => setVerdict(finding.id, v)}
-                        onNext={next}
+                        onNext={advance}
                       />
                     </div>
 
@@ -438,6 +474,18 @@ export function ReviewSurface({
                 )}
               </div>
               {!narrow && <ShortcutBar />}
+              {narrow && finding && !submitOpen && (
+                <div className="shrink-0 border-t border-border-default px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                  <VerdictButtons
+                    wide
+                    className="flex w-full"
+                    decided={verdict?.decision}
+                    onAccept={() => verdicts$.current?.accept()}
+                    onEdit={() => verdicts$.current?.modify()}
+                    onOmit={() => verdicts$.current?.omit()}
+                  />
+                </div>
+              )}
             </main>
           </div>
         </div>
