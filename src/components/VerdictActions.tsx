@@ -197,14 +197,14 @@ export const VerdictActions = forwardRef<
   // The hint inverts on the selected button so it stays legible on the fill.
   const key = (k: string, on: boolean) => (
     <kbd
-      className={`ml-0.5 rounded border px-1 font-mono text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
+      className={`ml-0.5 rounded border px-1 font-mono [@media(pointer:coarse)]:hidden text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
     >
       {k}
     </kbd>
   );
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div
           role="group"
           aria-label="Verdict"

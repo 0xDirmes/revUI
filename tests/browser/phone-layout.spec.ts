@@ -47,3 +47,22 @@ test("on a phone the inbox fits the screen with each PR title visible", async ({
   expect((await link.boundingBox())!.width).toBeGreaterThan(200);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("on a phone the comment type, blocking and feedback controls stay on screen", async ({ page, request }) => {
+  const doc = structuredClone(demo);
+  doc.pr.number = 852;
+  doc.runId = "phone-controls";
+  expect((await request.post("/api/run", { data: doc })).ok()).toBeTruthy();
+  await page.goto(`/?pr=example/demo/852`);
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await page.getByRole("button", { name: new RegExp(doc.findings[0].title.slice(0, 20)) }).click();
+  await page.getByRole("button", { name: /^Edit/ }).click();
+  await expect(page.getByLabel("Comment type")).toBeInViewport({ ratio: 1 });
+  await page.getByLabel("Comment type").selectOption("issue");
+  await expect(page.getByLabel("Blocking", { exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: /^Omit/ }).click();
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await page.getByRole("button", { name: new RegExp(doc.findings[0].title.slice(0, 20)) }).click();
+  await expect(page.getByRole("button", { name: /^Give feedback/ })).toBeInViewport({ ratio: 1 });
+});

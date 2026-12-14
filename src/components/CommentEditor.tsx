@@ -112,13 +112,13 @@ export function CommentEditor(p: EditProps) {
   };
   return (
     <section aria-label="Suggested comment" className="overflow-hidden rounded-md border border-border-default">
-      <div className="flex items-center gap-2 border-b border-border-default bg-canvas-subtle px-3 py-2 text-body text-fg-muted">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border-default bg-canvas-subtle px-3 py-2 text-body text-fg-muted">
         <span className="font-semibold text-fg-default">{login ?? "you"}</span>
         <span>on</span>
         <span className="font-mono text-small">
           {p.location.file.split("/").pop()}:{p.location.line}
         </span>
-        <span className="ml-auto flex items-center gap-2 text-small">
+        <span className="ml-auto flex flex-wrap items-center gap-2 text-small">
           <CommentPrefix prefix={p.prefix} />
           <ShieldsBadge label={p.label} blocking={p.label === "issue" ? p.blocking : null} />
           <select
