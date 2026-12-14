@@ -2,7 +2,7 @@
 // right. Main info is visible inline (the comment, the code, the verification,
 // the verdict); the explanation reads as a narrative with each concept it leans
 // on woven in as an inline expandable. Depth on demand.
-import { useEffect, useRef, useState, type Ref, type ReactNode } from "react";
+import { useEffect, useRef, useState, type Ref, type ReactNode, type RefObject } from "react";
 import type { FindingsDoc, Finding, Verdict } from "./types";
 import { Badge } from "./components/Badge";
 import { BlockView } from "./components/Blocks";
@@ -34,6 +34,7 @@ import { DecisionStrip, ShowToSubmit } from "./components/CollapsedSidebar";
 import { SidebarToggle } from "./components/SidebarToggle";
 import { counts } from "./lib/postReview";
 import { useNarrow } from "./lib/useNarrow";
+import { useSwipe } from "./lib/useSwipe";
 
 function FileLine({ file, line, className }: { file: string; line: number; className: string }) {
   return (
@@ -223,6 +224,14 @@ export function ReviewSurface({
     setListOpen(false);
   };
   const collapsed = !narrow && !!setSidebarCollapsed && sidebarCollapsed;
+  // Swipe a finding right to accept it or left to omit it, like the A and X keys.
+  const verdicts$ = verdictRef as RefObject<VerdictHandle | null>;
+  const swipe = useSwipe(narrow, (intent) => {
+    const handle = verdicts$.current;
+    if (!handle || handle.isEditing()) return;
+    if (intent === "accept") handle.accept();
+    else handle.omit();
+  });
   const asideClass = narrow ? (listOpen ? "w-full" : "hidden") : collapsed ? "w-12" : "w-80";
   // Stats, overview item and Submit stay mounted while collapsed, so a chosen
   // review type and an open Inline confirm survive a toggle.
@@ -341,13 +350,28 @@ export function ReviewSurface({
 
             {/* Detail: scrolling content above, the shortcut strip pinned below it. */}
             <main className={`${narrow && listOpen ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col`}>
+              {swipe.dx !== 0 && (
+                <div
+                  aria-hidden
+                  style={{ opacity: swipe.progress }}
+                  className={`pointer-events-none fixed top-20 z-10 rounded-md px-3 py-1.5 text-body font-semibold ${
+                    swipe.dx > 0 ? "left-4 bg-green-600 text-white" : "right-4 bg-fg-subtle text-fg-on-emphasis"
+                  }`}
+                >
+                  {swipe.dx > 0 ? "Accept" : "Omit"}
+                </div>
+              )}
               <div key={currentId} className="min-h-0 flex-1 overflow-y-auto">
                 {!finding ? (
                   (prototypeLead?.detail ?? (
                     <ReviewOverview doc={doc} findings={findings} onFinding={setCurrentId} unreviewed={unreviewed} />
                   ))
                 ) : (
-                  <div className="mx-auto max-w-3xl px-4 py-5 md:px-8 md:py-8">
+                  <div
+                    {...swipe.handlers}
+                    style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
+                    className="relative mx-auto max-w-3xl px-4 py-5 md:px-8 md:py-8"
+                  >
                     <h1 className="text-title font-semibold leading-tight text-fg-emphasis">
                       {renderInline(finding.title)}
                     </h1>
