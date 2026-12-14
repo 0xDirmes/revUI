@@ -133,7 +133,7 @@ export function ReviewOverview({
     <article
       className={`mx-auto px-8 py-8 ${steps.some((section) => section.groups) ? "max-w-[1600px]" : "max-w-3xl"}`}
     >
-      <p className="text-small font-semibold uppercase tracking-widest text-fg-subtle">Overview</p>
+      <p className="hidden text-small font-semibold uppercase tracking-widest text-fg-subtle md:block">Overview</p>
       <h1 className="mt-1 text-title font-semibold leading-tight text-fg-emphasis">{doc.pr.title}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-small">
         <OverviewStats stats={overview?.stats} />
