@@ -112,7 +112,7 @@ export function Inbox() {
   return (
     <div className="flex min-h-screen flex-col">
       <InboxTopBar active={active} total={data.rows.length} />
-      <div className="mx-auto w-full max-w-6xl px-6 py-6">
+      <div className="mx-auto w-full max-w-6xl px-3 py-4 md:px-6 md:py-6">
         <div className="mb-4 text-body text-fg-muted">{SUBTITLE}</div>
         {banner}
         <FilterBar filters={filters} authors={authors} onChange={setFilters} />
@@ -134,7 +134,7 @@ export function Inbox() {
                 Reset to needs-action order
               </button>
             )}
-            <span className="ml-auto flex shrink-0 items-center text-small text-fg-muted">
+            <span className="ml-auto hidden shrink-0 items-center text-small text-fg-muted md:flex">
               <SortHeader
                 label="Updated"
                 sort="updated"
@@ -212,7 +212,7 @@ function ListRow({
   return (
     <div
       onClick={() => openPr(r.prKey)}
-      className={`flex cursor-pointer items-start gap-2 border-b border-border-default px-4 py-3 last:border-b-0 hover:bg-canvas-subtle ${settled ? "opacity-45" : ""}`}
+      className={`flex cursor-pointer flex-wrap items-start gap-2 border-b md:flex-nowrap border-border-default px-4 py-3 last:border-b-0 hover:bg-canvas-subtle ${settled ? "opacity-45" : ""}`}
       style={{ paddingLeft: child ? 40 : undefined }}
     >
       <span className="flex w-4 shrink-0 justify-center pt-0.5">
@@ -277,11 +277,14 @@ function ListRow({
           )}
         </div>
       </div>
-      <div className={`${COL_NARROW} shrink-0 self-center text-right text-meta whitespace-nowrap text-fg-muted`}>
-        {shortDate(r.updatedAt)}
-      </div>
-      <div className="ml-4 w-56 shrink-0 self-center">
-        <Decisions r={r} />
+      {/* On a phone the columns drop under the title as one line. */}
+      <div className="flex w-full items-start gap-3 pl-12 md:contents">
+        <div className={`shrink-0 text-meta whitespace-nowrap text-fg-muted md:w-20 md:self-center md:text-right`}>
+          {shortDate(r.updatedAt)}
+        </div>
+        <div className="min-w-0 flex-1 md:ml-4 md:w-56 md:flex-none md:shrink-0 md:self-center">
+          <Decisions r={r} />
+        </div>
       </div>
     </div>
   );
@@ -310,7 +313,7 @@ function FilterBar({
         placeholder="Search title, repo, #, author, branch"
         value={filters.text}
         onChange={(e) => set({ text: e.target.value })}
-        className={`${CONTROL} min-w-0 flex-1 placeholder:text-fg-subtle`}
+        className={`${CONTROL} min-w-0 flex-1 basis-full placeholder:text-fg-subtle sm:basis-auto`}
       />
       <select
         aria-label="Author"

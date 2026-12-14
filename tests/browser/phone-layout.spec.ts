@@ -18,3 +18,32 @@ test("on a phone the list and the detail take turns on the full screen", async (
   await expect(finding).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("on a phone the inbox fits the screen with each PR title visible", async ({ page }) => {
+  const title = "Leave returns, refunds and pending deliveries out of a transaction's received amount";
+  const row = {
+    prKey: "example/demo/851",
+    owner: "example",
+    repo: "demo",
+    number: 851,
+    title,
+    url: "https://github.com/example/demo/pull/851",
+    author: "app/devin-ai-integration",
+    updatedAt: "2026-01-01",
+    baseRefName: "main",
+    headRefName: "b",
+    headRepository: "example/demo",
+    reviewed: true,
+    pending: false,
+    commitsSinceReview: 1991,
+    findings: 10,
+    accepted: 4,
+    omitted: 4,
+  };
+  await page.route("**/api/inbox", (route) => route.fulfill({ json: { rows: [row], scopedRepos: 1, stale: false } }));
+  await page.goto("/");
+  const link = page.getByRole("link", { name: title });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())!.width).toBeGreaterThan(200);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
