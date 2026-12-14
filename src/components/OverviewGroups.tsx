@@ -7,7 +7,6 @@ import { renderInline } from "../lib/inline";
 export function OverviewGroups({ groups }: { groups: NonNullable<Overview["sections"][number]["groups"]> }) {
   const panelId = useId();
   const [selected, setSelected] = useState<{ group: number; point: number } | null>(null);
-  const panel = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const active = selected && groups[selected.group].points[selected.point];
   function close() {
@@ -15,8 +14,8 @@ export function OverviewGroups({ groups }: { groups: NonNullable<Overview["secti
     trigger.current?.focus();
   }
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(300px,2fr)_minmax(0,3fr)]">
-      <div className="space-y-7">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(300px,2fr)_minmax(0,3fr)]">
+      <div className="min-w-0 space-y-7">
         {groups.map((group, groupIndex) => (
           <section key={group.title}>
             <h3 className="mb-3 font-semibold text-fg-emphasis">{renderInline(group.title)}</h3>
@@ -36,15 +35,18 @@ export function OverviewGroups({ groups }: { groups: NonNullable<Overview["secti
                       onClick={(event) => {
                         trigger.current = event.currentTarget;
                         setSelected(isActive ? null : { group: groupIndex, point: pointIndex });
-                        if (!isActive && !window.matchMedia("(min-width: 1280px)").matches) {
-                          requestAnimationFrame(() =>
-                            panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                          );
-                        }
                       }}
                     >
                       <Octicon name="code" className="h-4 w-4" />
                     </button>
+                    {/* Below xl there is no room for the side panel: the code opens under its claim. */}
+                    {isActive && (
+                      <div className="mt-2 min-w-0 space-y-3 xl:hidden">
+                        {point.evidence.map((block, i) => (
+                          <BlockView key={i} block={block} />
+                        ))}
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -53,10 +55,9 @@ export function OverviewGroups({ groups }: { groups: NonNullable<Overview["secti
         ))}
       </div>
       <aside
-        ref={panel}
         id={panelId}
         aria-label="Code for selected overview point"
-        className="min-w-0 scroll-mt-4 rounded-lg border border-border-default bg-canvas-subtle xl:sticky xl:top-4"
+        className="hidden min-w-0 rounded-lg border border-border-default bg-canvas-subtle xl:sticky xl:top-4 xl:block"
         onKeyDown={(event) => {
           if (event.key === "Escape") close();
         }}

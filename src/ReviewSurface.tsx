@@ -33,6 +33,7 @@ import { DecisionIcon } from "./components/DecisionIcon";
 import { DecisionStrip, ShowToSubmit } from "./components/CollapsedSidebar";
 import { SidebarToggle } from "./components/SidebarToggle";
 import { counts } from "./lib/postReview";
+import { useNarrow } from "./lib/useNarrow";
 
 function FileLine({ file, line, className }: { file: string; line: number; className: string }) {
   return (
@@ -115,7 +116,7 @@ function TopBar({
           </span>
         )}
       </button>
-      <span className="text-fg-disabled">/</span>
+      <span className="hidden text-fg-disabled md:inline">/</span>
       <a
         href={doc.pr.url}
         target="_blank"
@@ -123,22 +124,29 @@ function TopBar({
         className="inline-flex items-center gap-1.5 font-mono text-body text-fg-secondary hover:text-fg-emphasis"
       >
         <PrStateIcon prKey={prKey} />
-        {doc.pr.owner}/{doc.pr.repo} <span className="text-blue-400">#{doc.pr.number}</span>
+        <span className="hidden md:inline">
+          {doc.pr.owner}/{doc.pr.repo}
+        </span>{" "}
+        <span className="text-blue-400">#{doc.pr.number}</span>
       </a>
-      <span className="min-w-0 truncate font-medium text-fg-emphasis">{doc.pr.title}</span>
-      <span className="ml-auto whitespace-nowrap text-small text-fg-muted">
+      <span className="hidden min-w-0 truncate font-medium text-fg-emphasis md:inline">{doc.pr.title}</span>
+      <span className="ml-auto hidden whitespace-nowrap text-small text-fg-muted md:inline">
         {total === 0 ? "no findings" : `${decided}/${total} decided`}
       </span>
-      <StackNav prKey={prKey} ref={stackRef} />
+      <span className="ml-auto flex md:ml-0">
+        <StackNav prKey={prKey} ref={stackRef} />
+      </span>
       <a
         href={doc.pr.url}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1 rounded border border-border-default px-2 py-1 text-small text-fg-muted hover:bg-canvas-subtle"
+        className="hidden md:inline-flex items-center gap-1 rounded border border-border-default px-2 py-1 text-small text-fg-muted hover:bg-canvas-subtle"
       >
         <Octicon name="link-external" className="h-3 w-3" /> GitHub
       </a>
-      <ThemeToggle />
+      <span className="hidden md:contents">
+        <ThemeToggle />
+      </span>
     </header>
   );
 }
@@ -205,11 +213,17 @@ export function ReviewSurface({
     if (currentId === null) listRef.current?.scrollTo({ top: 0, behavior });
     else listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", behavior });
   }, [currentId, sidebarCollapsed]);
+  // On a phone the list and the detail take turns on the full screen, with the
+  // detail first; the desktop collapse setting doesn't apply.
+  const narrow = useNarrow();
+  const [listOpen, setListOpen] = useState(false);
   const select = (id: string) => {
     lastClicked.current = id;
     setCurrentId(id);
+    setListOpen(false);
   };
-  const collapsed = !!setSidebarCollapsed && sidebarCollapsed;
+  const collapsed = !narrow && !!setSidebarCollapsed && sidebarCollapsed;
+  const asideClass = narrow ? (listOpen ? "w-full" : "hidden") : collapsed ? "w-12" : "w-80";
   // Stats, overview item and Submit stay mounted while collapsed, so a chosen
   // review type and an open Inline confirm survive a toggle.
   const expandedOnly = collapsed ? "hidden" : "contents";
@@ -231,23 +245,31 @@ export function ReviewSurface({
             total={findings.length}
             stackRef={stackRef}
             lead={
-              setSidebarCollapsed && (
-                <SidebarToggle collapsed={collapsed} onToggle={() => setSidebarCollapsed(!collapsed)} />
+              (narrow || setSidebarCollapsed) && (
+                <SidebarToggle
+                  collapsed={narrow ? !listOpen : collapsed}
+                  onToggle={() => (narrow ? setListOpen((o) => !o) : setSidebarCollapsed?.(!collapsed))}
+                />
               )
             }
           />
           <div className="flex min-h-0 flex-1">
             {/* List */}
-            <aside
-              className={`flex ${collapsed ? "w-12" : "w-80"} shrink-0 flex-col border-r border-border-default bg-canvas-inset`}
-            >
+            <aside className={`flex ${asideClass} shrink-0 flex-col border-r border-border-default bg-canvas-inset`}>
               <div className={`${collapsed ? "hidden" : "block"} border-b border-border-default px-4 py-2 text-small`}>
                 <PrChangeStats prKey={prKey} />
               </div>
               <div className={expandedOnly}>
                 {prototypeLead?.item ??
                   (hasOverview && (
-                    <OverviewItem overview={doc.overview} active={!finding} onSelect={() => setCurrentId(null)} />
+                    <OverviewItem
+                      overview={doc.overview}
+                      active={!finding}
+                      onSelect={() => {
+                        setCurrentId(null);
+                        setListOpen(false);
+                      }}
+                    />
                   ))}
               </div>
               <div ref={listRef} className={`min-h-0 flex-1 overflow-y-auto ${collapsed ? "py-1" : ""}`}>
@@ -318,14 +340,14 @@ export function ReviewSurface({
             </aside>
 
             {/* Detail: scrolling content above, the shortcut strip pinned below it. */}
-            <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <main className={`${narrow && listOpen ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col`}>
               <div key={currentId} className="min-h-0 flex-1 overflow-y-auto">
                 {!finding ? (
                   (prototypeLead?.detail ?? (
                     <ReviewOverview doc={doc} findings={findings} onFinding={setCurrentId} unreviewed={unreviewed} />
                   ))
                 ) : (
-                  <div className="mx-auto max-w-3xl px-8 py-8">
+                  <div className="mx-auto max-w-3xl px-4 py-5 md:px-8 md:py-8">
                     <h1 className="text-title font-semibold leading-tight text-fg-emphasis">
                       {renderInline(finding.title)}
                     </h1>
@@ -391,7 +413,7 @@ export function ReviewSurface({
                   </div>
                 )}
               </div>
-              <ShortcutBar />
+              {!narrow && <ShortcutBar />}
             </main>
           </div>
         </div>
