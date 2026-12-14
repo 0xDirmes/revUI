@@ -284,6 +284,7 @@ export function ReviewSurface({
                       onSelect={() => {
                         setCurrentId(null);
                         setListOpen(false);
+                        setSubmitOpen(false);
                       }}
                     />
                   ))}
