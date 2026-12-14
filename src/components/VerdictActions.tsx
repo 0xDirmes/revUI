@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import type { PostedInfo } from "../lib/api";
 import type { Finding, Verdict, PullpoLabel } from "../types";
 
@@ -16,7 +16,12 @@ export type VerdictHandle = {
   omit: () => void;
   feedback: () => void;
   isEditing: () => boolean;
+  // Save or cancel the open editor or feedback box: the phone's bottom bar.
+  save: () => void;
+  cancel: () => void;
 };
+
+export type VerdictMode = null | "modify" | "feedback";
 
 export const VerdictActions = forwardRef<
   VerdictHandle,
@@ -29,9 +34,14 @@ export const VerdictActions = forwardRef<
     commentPrefix?: string;
     onVerdict: (v: Verdict | undefined) => void;
     onNext?: () => void;
+    onModeChange?: (mode: VerdictMode) => void;
   }
->(function VerdictActions({ finding, verdict, proposed, posted, commentPrefix, onVerdict, onNext }, ref) {
-  const [mode, setMode] = useState<null | "modify" | "feedback">(null);
+>(function VerdictActions({ finding, verdict, proposed, posted, commentPrefix, onVerdict, onNext, onModeChange }, ref) {
+  const [mode, setMode] = useState<VerdictMode>(null);
+  useEffect(() => {
+    onModeChange?.(mode);
+    return () => onModeChange?.(null);
+  }, [mode, onModeChange]);
   // A pending finding's proposed final comment is where an edit starts.
   const startText = () =>
     verdict?.finalComment ?? (verdict ? undefined : proposed?.finalComment) ?? finding.suggestedComment.body;
@@ -102,9 +112,11 @@ export const VerdictActions = forwardRef<
       omit: () => mode === null && submitOmit(),
       feedback: () => mode === null && startFeedback(),
       isEditing: () => mode !== null,
+      save: () => (mode === "modify" ? saveModify() : mode === "feedback" && saveFeedback()),
+      cancel: () => setMode(null),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, decided, verdict, draft, draftLabel, draftBlocking],
+    [mode, decided, verdict, draft, draftLabel, draftBlocking, reason],
   );
 
   if (mode === "feedback") {
@@ -120,7 +132,15 @@ export const VerdictActions = forwardRef<
             e.preventDefault();
             setMode(null);
           }
-          if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.nativeEvent.isComposing) {
+          if (
+            e.key === "Enter" &&
+            !matchMedia("(pointer: coarse)").matches &&
+            !e.shiftKey &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !e.nativeEvent.isComposing
+          ) {
             e.preventDefault();
             saveFeedback();
           }
@@ -136,7 +156,7 @@ export const VerdictActions = forwardRef<
           onChange={(e) => setReason(e.target.value)}
           className="block min-h-24 w-full rounded-md border border-border-default bg-canvas-inset p-3 text-body text-fg-emphasis"
         />
-        <div className="flex gap-3">
+        <div className="hidden gap-3 md:flex">
           <button type="submit" className="rounded-md bg-blue-600 px-3 py-1.5 text-body text-white">
             Save feedback & next
           </button>
@@ -269,7 +289,7 @@ export function VerdictButtons({
         <Octicon name="check" className="h-3.5 w-3.5" /> Accept <Key k="A" on={decided === "accept"} />
       </button>
       <button
-        className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
+        className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : wide ? "text-blue-400" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
         onClick={onEdit}
       >
         <Octicon name="pencil" className="h-3.5 w-3.5" /> Edit <Key k="E" on={decided === "modify"} />

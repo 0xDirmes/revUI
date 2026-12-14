@@ -43,7 +43,9 @@ test("on a phone, swiping right accepts a finding and swiping left omits the nex
   // Deciding the last finding opens the page to post the review.
   await swipe(page, 100, 300);
   await expect(page.getByRole("heading", { level: 1, name: "Finish review" })).toBeVisible();
-  await expect(page.getByText("3 of 3 findings decided.")).toBeVisible();
+  // It lists the comments that will post: the accepted ones, not the omitted one.
+  await expect(page.getByRole("button", { name: doc.findings[0].title })).toBeVisible();
+  await expect(page.getByRole("button", { name: doc.findings[1].title })).toHaveCount(0);
 });
 
 test("a short or vertical drag decides nothing", async ({ page, request }) => {

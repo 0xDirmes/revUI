@@ -60,9 +60,11 @@ test("on a phone the comment type, blocking and feedback controls stay on screen
   await expect(page.getByLabel("Comment type")).toBeInViewport({ ratio: 1 });
   await page.getByLabel("Comment type").selectOption("issue");
   await expect(page.getByLabel("Blocking", { exact: true })).toBeInViewport({ ratio: 1 });
+  // While editing, the bottom bar becomes Cancel and Save.
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: /^Omit/ }).click();
-  await page.getByRole("button", { name: "Show sidebar" }).click();
-  await page.getByRole("button", { name: new RegExp(doc.findings[0].title.slice(0, 20)) }).click();
+  // The only finding is the last, so Omit opens Finish review; go back to it.
+  await page.getByRole("button", { name: "Back to findings" }).click();
   await expect(page.getByRole("button", { name: /^Give feedback/ })).toBeInViewport({ ratio: 1 });
 });

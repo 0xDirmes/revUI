@@ -62,12 +62,12 @@ export function SuggestedComment({
             <>
               <Login />
               {location && (
-                <>
+                <span className="hidden md:contents">
                   <span>on</span>
                   <span className="font-mono text-small">
                     {location.file.split("/").pop()}:{location.line}
                   </span>
-                </>
+                </span>
               )}
               {edited && <span className="text-blue-400">· edited</span>}
             </>

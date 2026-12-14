@@ -43,7 +43,16 @@ function AutoTextarea({
     el.style.height = `${Math.max(96, el.scrollHeight)}px`;
   }, [ref, draft]);
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.nativeEvent.isComposing) {
+    // On a touch keyboard Enter is the only newline; the bottom bar saves.
+    if (
+      e.key === "Enter" &&
+      !matchMedia("(pointer: coarse)").matches &&
+      !e.shiftKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.nativeEvent.isComposing
+    ) {
       e.preventDefault();
       onEnter();
     }
@@ -113,14 +122,16 @@ export function CommentEditor(p: EditProps) {
   return (
     <section aria-label="Suggested comment" className="overflow-hidden rounded-md border border-border-default">
       <div className="flex flex-wrap items-center gap-2 border-b border-border-default bg-canvas-subtle px-3 py-2 text-body text-fg-muted">
-        <span className="font-semibold text-fg-default">{login ?? "you"}</span>
-        <span>on</span>
-        <span className="font-mono text-small">
+        <span className="hidden font-semibold text-fg-default md:inline">{login ?? "you"}</span>
+        <span className="hidden md:inline">on</span>
+        <span className="hidden font-mono text-small md:inline">
           {p.location.file.split("/").pop()}:{p.location.line}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-2 text-small">
           <CommentPrefix prefix={p.prefix} />
-          <ShieldsBadge label={p.label} blocking={p.label === "issue" ? p.blocking : null} />
+          <span className="hidden md:contents">
+            <ShieldsBadge label={p.label} blocking={p.label === "issue" ? p.blocking : null} />
+          </span>
           <select
             value={p.label}
             onChange={(e) => {
@@ -184,7 +195,7 @@ export function CommentEditor(p: EditProps) {
             />
           )}
         </div>
-        <div className="mt-3 flex items-center gap-2 text-small text-fg-muted">
+        <div className="mt-3 hidden items-center gap-2 text-small text-fg-muted md:flex">
           <Octicon name="markdown" className="h-4 w-4" /> Markdown is supported
           <span className="ml-auto flex items-center gap-2">
             <button
