@@ -1,3 +1,4 @@
+import { wasSubmitted } from "../lib/submits";
 import type { Decision, Finding, PullpoLabel, Verdict } from "../types";
 import { emojify } from "../lib/emoji";
 import { Octicon } from "./Octicon";
@@ -43,15 +44,13 @@ export function SuggestedComment({
   location?: { file: string; line: number };
 }) {
   const postedUrl = posted?.comments?.[finding.id] ?? posted?.url;
-  // A run's later submits post the findings decided since, so a finding counts
-  // as posted only when a submit decided it (any decided one, on older runs).
-  const wasPosted = !!posted && (!posted.decided || posted.decided.includes(finding.id));
+  const wasPosted = wasSubmitted(posted, finding.id);
   return (
     <div className="flex gap-3">
       <div
         className={`min-w-0 flex-1 overflow-hidden rounded-md border ${decision === "omit" ? "border-dashed border-fg-subtle" : "border-border-default"}`}
       >
-        <div className="flex items-center gap-1.5 border-b border-border-default bg-canvas-subtle px-4 py-2 text-body text-fg-muted">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border-default bg-canvas-subtle px-4 py-2 text-body text-fg-muted">
           {decision === "omit" ? (
             <>
               <Octicon name="circle-slash" className="h-3.5 w-3.5 text-fg-secondary" />
@@ -62,12 +61,12 @@ export function SuggestedComment({
             <>
               <Login />
               {location && (
-                <>
+                <span className="hidden md:contents">
                   <span>on</span>
                   <span className="font-mono text-small">
                     {location.file.split("/").pop()}:{location.line}
                   </span>
-                </>
+                </span>
               )}
               {edited && <span className="text-blue-400">· edited</span>}
             </>

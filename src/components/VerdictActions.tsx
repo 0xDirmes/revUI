@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import type { PostedInfo } from "../lib/api";
 import type { Finding, Verdict, PullpoLabel } from "../types";
 
@@ -16,7 +16,12 @@ export type VerdictHandle = {
   omit: () => void;
   feedback: () => void;
   isEditing: () => boolean;
+  // Save or cancel the open editor or feedback box: the phone's bottom bar.
+  save: () => void;
+  cancel: () => void;
 };
+
+export type VerdictMode = null | "modify" | "feedback";
 
 export const VerdictActions = forwardRef<
   VerdictHandle,
@@ -29,9 +34,14 @@ export const VerdictActions = forwardRef<
     commentPrefix?: string;
     onVerdict: (v: Verdict | undefined) => void;
     onNext?: () => void;
+    onModeChange?: (mode: VerdictMode) => void;
   }
->(function VerdictActions({ finding, verdict, proposed, posted, commentPrefix, onVerdict, onNext }, ref) {
-  const [mode, setMode] = useState<null | "modify" | "feedback">(null);
+>(function VerdictActions({ finding, verdict, proposed, posted, commentPrefix, onVerdict, onNext, onModeChange }, ref) {
+  const [mode, setMode] = useState<VerdictMode>(null);
+  useEffect(() => {
+    onModeChange?.(mode);
+    return () => onModeChange?.(null);
+  }, [mode, onModeChange]);
   // A pending finding's proposed final comment is where an edit starts.
   const startText = () =>
     verdict?.finalComment ?? (verdict ? undefined : proposed?.finalComment) ?? finding.suggestedComment.body;
@@ -94,18 +104,15 @@ export const VerdictActions = forwardRef<
   }
 
   // Shortcuts only act on the buttons view, never while a sub-mode box is open.
-  useImperativeHandle(
-    ref,
-    () => ({
-      accept: () => mode === null && accept(),
-      modify: () => mode === null && startModify(),
-      omit: () => mode === null && submitOmit(),
-      feedback: () => mode === null && startFeedback(),
-      isEditing: () => mode !== null,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, decided, verdict, draft, draftLabel, draftBlocking],
-  );
+  useImperativeHandle(ref, () => ({
+    accept: () => mode === null && accept(),
+    modify: () => mode === null && startModify(),
+    omit: () => mode === null && submitOmit(),
+    feedback: () => mode === null && startFeedback(),
+    isEditing: () => mode !== null,
+    save: () => (mode === "modify" ? saveModify() : mode === "feedback" && saveFeedback()),
+    cancel: () => setMode(null),
+  }));
 
   if (mode === "feedback") {
     return (
@@ -120,7 +127,15 @@ export const VerdictActions = forwardRef<
             e.preventDefault();
             setMode(null);
           }
-          if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.nativeEvent.isComposing) {
+          if (
+            e.key === "Enter" &&
+            !matchMedia("(pointer: coarse)").matches &&
+            !e.shiftKey &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !e.nativeEvent.isComposing
+          ) {
             e.preventDefault();
             saveFeedback();
           }
@@ -136,7 +151,7 @@ export const VerdictActions = forwardRef<
           onChange={(e) => setReason(e.target.value)}
           className="block min-h-24 w-full rounded-md border border-border-default bg-canvas-inset p-3 text-body text-fg-emphasis"
         />
-        <div className="flex gap-3">
+        <div className="hidden gap-3 md:flex">
           <button type="submit" className="rounded-md bg-blue-600 px-3 py-1.5 text-body text-white">
             Save feedback & next
           </button>
@@ -193,43 +208,17 @@ export const VerdictActions = forwardRef<
     />
   );
 
-  const seg = "flex items-center gap-1.5 px-3 py-1.5 text-body font-medium transition-colors";
-  // The hint inverts on the selected button so it stays legible on the fill.
-  const key = (k: string, on: boolean) => (
-    <kbd
-      className={`ml-0.5 rounded border px-1 font-mono text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
-    >
-      {k}
-    </kbd>
-  );
+  const key = (k: string, on: boolean) => <Key k={k} on={on} />;
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3">
-        <div
-          role="group"
-          aria-label="Verdict"
-          className="inline-flex divide-x divide-border-default overflow-hidden rounded-md border border-border-default bg-canvas-subtle"
-        >
-          <button
-            className={`${seg} ${decided === "accept" ? "bg-green-600 text-fg-on-emphasis" : "text-green-400 hover:bg-green-600/15"}`}
-            onClick={accept}
-          >
-            <Octicon name="check" className="h-3.5 w-3.5" /> Accept {key("A", decided === "accept")}
-          </button>
-          <button
-            className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
-            onClick={startModify}
-          >
-            <Octicon name="pencil" className="h-3.5 w-3.5" /> Edit {key("E", decided === "modify")}
-          </button>
-          <button
-            className={`${seg} ${decided === "omit" ? "bg-fg-subtle text-fg-on-emphasis" : "text-fg-secondary hover:bg-canvas-hover"}`}
-            onClick={submitOmit}
-          >
-            <Octicon name="x" className="h-3.5 w-3.5" /> {decided === "omit" ? "Omitted" : "Omit"}{" "}
-            {key("X", decided === "omit")}
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <VerdictButtons
+          decided={decided}
+          onAccept={accept}
+          onEdit={startModify}
+          onOmit={submitOmit}
+          className="hidden md:inline-flex"
+        />
         {decided === "omit" && (
           <>
             <button className="text-small text-blue-400 hover:underline" onClick={startFeedback}>
@@ -253,3 +242,60 @@ export const VerdictActions = forwardRef<
     </div>
   );
 });
+
+// The hint inverts on the selected button so it stays legible on the fill.
+function Key({ k, on }: { k: string; on: boolean }) {
+  return (
+    <kbd
+      className={`ml-0.5 rounded border px-1 font-mono [@media(pointer:coarse)]:hidden text-meta font-normal ${on ? "border-white/40 bg-white/15 text-fg-on-emphasis" : "border-border-default bg-canvas-inset text-fg-muted"}`}
+    >
+      {k}
+    </kbd>
+  );
+}
+
+// Inline under the finding on wide screens; full width along the bottom on a phone.
+export function VerdictButtons({
+  decided,
+  onAccept,
+  onEdit,
+  onOmit,
+  className,
+  wide = false,
+}: {
+  decided?: Verdict["decision"];
+  onAccept: () => void;
+  onEdit: () => void;
+  onOmit: () => void;
+  className: string;
+  wide?: boolean;
+}) {
+  const seg = `flex items-center gap-1.5 px-3 text-body font-medium transition-colors ${wide ? "flex-1 justify-center py-3" : "py-1.5"}`;
+  return (
+    <div
+      role="group"
+      aria-label="Verdict"
+      className={`${className} divide-x divide-border-default overflow-hidden rounded-md border border-border-default bg-canvas-subtle`}
+    >
+      <button
+        className={`${seg} ${decided === "accept" ? "bg-green-600 text-fg-on-emphasis" : "text-green-400 hover:bg-green-600/15"}`}
+        onClick={onAccept}
+      >
+        <Octicon name="check" className="h-3.5 w-3.5" /> Accept <Key k="A" on={decided === "accept"} />
+      </button>
+      <button
+        className={`${seg} ${decided === "modify" ? "bg-blue-600 text-fg-on-emphasis" : wide ? "text-blue-400" : "bg-blue-500/10 text-blue-400 hover:bg-blue-600/20"}`}
+        onClick={onEdit}
+      >
+        <Octicon name="pencil" className="h-3.5 w-3.5" /> Edit <Key k="E" on={decided === "modify"} />
+      </button>
+      <button
+        className={`${seg} ${decided === "omit" ? "bg-fg-subtle text-fg-on-emphasis" : "text-fg-secondary hover:bg-canvas-hover"}`}
+        onClick={onOmit}
+      >
+        <Octicon name="x" className="h-3.5 w-3.5" /> {decided === "omit" ? "Omitted" : "Omit"}{" "}
+        <Key k="X" on={decided === "omit"} />
+      </button>
+    </div>
+  );
+}

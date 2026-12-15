@@ -2,7 +2,7 @@
 // right. Main info is visible inline (the comment, the code, the verification,
 // the verdict); the explanation reads as a narrative with each concept it leans
 // on woven in as an inline expandable. Depth on demand.
-import { useEffect, useRef, useState, type Ref, type ReactNode } from "react";
+import { useEffect, useRef, useState, type Ref, type ReactNode, type RefObject } from "react";
 import type { FindingsDoc, Finding, Verdict } from "./types";
 import { Badge } from "./components/Badge";
 import { BlockView } from "./components/Blocks";
@@ -10,7 +10,8 @@ import { Collapsible } from "./components/Collapsible";
 import { SupportingEvidence } from "./components/SupportingEvidence";
 import { Verification } from "./components/Verification";
 import { FindingSource } from "./components/FindingSource";
-import { VerdictActions, type VerdictHandle } from "./components/VerdictActions";
+import { VerdictActions, VerdictButtons, type VerdictHandle, type VerdictMode } from "./components/VerdictActions";
+import { SuggestedComment } from "./components/SuggestedComment";
 import { ShortcutBar } from "./components/ShortcutBar";
 import { StackNav, type StackHandle } from "./components/StackNav";
 import { OpenInGitHub } from "./components/OpenInGitHub";
@@ -32,7 +33,10 @@ import { PrChangeStats, KIND_ICON, KIND_TITLE } from "./components/PrChangeStats
 import { DecisionIcon } from "./components/DecisionIcon";
 import { DecisionStrip, ShowToSubmit } from "./components/CollapsedSidebar";
 import { SidebarToggle } from "./components/SidebarToggle";
-import { counts } from "./lib/postReview";
+import { counts, effectiveBody } from "./lib/postReview";
+import { useNarrow } from "./lib/useNarrow";
+import { wasSubmitted } from "./lib/submits";
+import { useSwipe } from "./lib/useSwipe";
 
 function FileLine({ file, line, className }: { file: string; line: number; className: string }) {
   return (
@@ -91,11 +95,13 @@ function TopBar({
   stackRef,
   lead,
   goHome,
+  position,
 }: {
   doc: FindingsDoc;
   prKey: string;
   decided: number;
   total: number;
+  position?: string;
   stackRef?: Ref<StackHandle>;
   lead?: ReactNode;
   goHome: () => void;
@@ -110,14 +116,14 @@ function TopBar({
         title={count > 0 ? `${count} review${count === 1 ? "" : "s"} waiting for you` : "Inbox"}
       >
         <Logo className="h-7 w-7" />
-        <span className="text-body font-semibold">revUI</span>
+        <span className="hidden text-body font-semibold md:inline">revUI</span>
         {count > 0 && (
           <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-small font-bold leading-none text-black">
             {count > 9 ? "9+" : count}
           </span>
         )}
       </button>
-      <span className="text-fg-disabled">/</span>
+      <span className="hidden text-fg-disabled md:inline">/</span>
       <a
         href={doc.pr.url}
         target="_blank"
@@ -125,22 +131,30 @@ function TopBar({
         className="inline-flex items-center gap-1.5 font-mono text-body text-fg-secondary hover:text-fg-emphasis"
       >
         <PrStateIcon prKey={prKey} />
-        {doc.pr.owner}/{doc.pr.repo} <span className="text-blue-400">#{doc.pr.number}</span>
+        <span className="hidden md:inline">
+          {doc.pr.owner}/{doc.pr.repo}
+        </span>{" "}
+        <span className="text-blue-400">#{doc.pr.number}</span>
       </a>
       <span className="min-w-0 truncate font-medium text-fg-emphasis">{doc.pr.title}</span>
-      <span className="ml-auto whitespace-nowrap text-small text-fg-muted">
+      {position && <span className="shrink-0 font-mono text-small text-fg-muted md:hidden">{position}</span>}
+      <span className="ml-auto hidden whitespace-nowrap text-small text-fg-muted md:inline">
         {total === 0 ? "no findings" : `${decided}/${total} decided`}
       </span>
-      <StackNav prKey={prKey} ref={stackRef} />
+      <span className="ml-auto flex md:ml-0">
+        <StackNav prKey={prKey} ref={stackRef} />
+      </span>
       <a
         href={doc.pr.url}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1 rounded border border-border-default px-2 py-1 text-small text-fg-muted hover:bg-canvas-subtle"
+        className="hidden md:inline-flex items-center gap-1 rounded border border-border-default px-2 py-1 text-small text-fg-muted hover:bg-canvas-subtle"
       >
         <Octicon name="link-external" className="h-3 w-3" /> GitHub
       </a>
-      <ThemeToggle />
+      <span className="hidden md:contents">
+        <ThemeToggle />
+      </span>
     </header>
   );
 }
@@ -210,11 +224,33 @@ export function ReviewSurface({
     if (currentId === null) listRef.current?.scrollTo({ top: 0, behavior });
     else listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", behavior });
   }, [currentId, sidebarCollapsed]);
+  // On a phone the list and the detail take turns on the full screen, with the
+  // detail first; the desktop collapse setting doesn't apply.
+  const narrow = useNarrow();
+  const [listOpen, setListOpen] = useState(false);
+  // On a phone, Submit gets its own page, opened after the last finding.
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [mode, setMode] = useState<VerdictMode>(null);
   const select = (id: string) => {
     lastClicked.current = id;
     setCurrentId(id);
+    setListOpen(false);
+    setSubmitOpen(false);
   };
-  const collapsed = !!setSidebarCollapsed && sidebarCollapsed;
+  const advance = () => {
+    if (narrow && currentId === findings.at(-1)?.id) setSubmitOpen(true);
+    else next();
+  };
+  const collapsed = !narrow && !!setSidebarCollapsed && sidebarCollapsed;
+  // Swipe a finding right to accept it or left to omit it, like the A and X keys.
+  const verdicts$ = verdictRef as RefObject<VerdictHandle | null>;
+  const swipe = useSwipe(narrow, (intent) => {
+    const handle = verdicts$.current;
+    if (!handle || handle.isEditing()) return;
+    if (intent === "accept") handle.accept();
+    else handle.omit();
+  });
+  const asideClass = narrow ? (listOpen ? "w-full" : "hidden") : collapsed ? "w-12" : "w-80";
   // Stats, overview item and Submit stay mounted while collapsed, so a chosen
   // review type and an open Inline confirm survive a toggle.
   const expandedOnly = collapsed ? "hidden" : "contents";
@@ -224,11 +260,18 @@ export function ReviewSurface({
   const done = findings.filter((f) => verdicts[f.id]).length;
   const hasOverview = !!doc.overview || findings.length === 0;
   const tally = counts(doc, verdicts);
+  const toPost =
+    narrow && submitOpen
+      ? findings.filter((f) => {
+          const decision = verdicts[f.id]?.decision;
+          return (decision === "accept" || decision === "modify") && !wasSubmitted(posted, f.id);
+        })
+      : [];
 
   return (
     <ExpandProvider signal={expand}>
       <FindingsDocProvider value={doc}>
-        <div className="flex h-screen flex-col">
+        <div className="flex h-dvh flex-col">
           <TopBar
             doc={doc}
             prKey={prKey}
@@ -236,24 +279,40 @@ export function ReviewSurface({
             total={findings.length}
             stackRef={stackRef}
             goHome={goHome}
+            position={finding && !submitOpen ? `${findings.indexOf(finding) + 1}/${findings.length}` : undefined}
             lead={
-              setSidebarCollapsed && (
-                <SidebarToggle collapsed={collapsed} onToggle={() => setSidebarCollapsed(!collapsed)} />
+              narrow && submitOpen ? (
+                <button aria-label="Back to findings" onClick={() => setSubmitOpen(false)} className="text-fg-muted">
+                  <Octicon name="chevron-right" className="h-5 w-5 rotate-180" />
+                </button>
+              ) : (
+                (narrow || setSidebarCollapsed) && (
+                  <SidebarToggle
+                    collapsed={narrow ? !listOpen : collapsed}
+                    onToggle={() => (narrow ? setListOpen((o) => !o) : setSidebarCollapsed?.(!collapsed))}
+                  />
+                )
               )
             }
           />
           <div className="flex min-h-0 flex-1">
             {/* List */}
-            <aside
-              className={`flex ${collapsed ? "w-12" : "w-80"} shrink-0 flex-col border-r border-border-default bg-canvas-inset`}
-            >
+            <aside className={`flex ${asideClass} shrink-0 flex-col border-r border-border-default bg-canvas-inset`}>
               <div className={`${collapsed ? "hidden" : "block"} border-b border-border-default px-4 py-2 text-small`}>
                 <PrChangeStats prKey={prKey} />
               </div>
               <div className={expandedOnly}>
                 {prototypeLead?.item ??
                   (hasOverview && (
-                    <OverviewItem overview={doc.overview} active={!finding} onSelect={() => setCurrentId(null)} />
+                    <OverviewItem
+                      overview={doc.overview}
+                      active={!finding}
+                      onSelect={() => {
+                        setCurrentId(null);
+                        setListOpen(false);
+                        setSubmitOpen(false);
+                      }}
+                    />
                   ))}
               </div>
               <div ref={listRef} className={`min-h-0 flex-1 overflow-y-auto ${collapsed ? "py-1" : ""}`}>
@@ -308,9 +367,20 @@ export function ReviewSurface({
               {collapsed && !unreviewed && (
                 <ShowToSubmit toPost={tally.accepted + tally.modified} onExpand={() => setSidebarCollapsed?.(false)} />
               )}
-              <div className={expandedOnly}>
+              {narrow && !unreviewed && !prototypeFooter && (
+                <button
+                  onClick={() => {
+                    setSubmitOpen(true);
+                    setListOpen(false);
+                  }}
+                  className="m-3 rounded-md border border-border-default bg-canvas-subtle py-3 text-body font-medium text-green-400"
+                >
+                  Finish review
+                </button>
+              )}
+              <div className={narrow ? "hidden" : expandedOnly}>
                 {prototypeFooter ??
-                  (!unreviewed && (
+                  (!unreviewed && !narrow && (
                     <SubmitBar
                       flushVerdicts={flushVerdicts}
                       doc={doc}
@@ -324,14 +394,57 @@ export function ReviewSurface({
             </aside>
 
             {/* Detail: scrolling content above, the shortcut strip pinned below it. */}
-            <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <main className={`${narrow && listOpen ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col`}>
+              {swipe.dx !== 0 && (
+                <div
+                  aria-hidden
+                  style={{ width: Math.abs(swipe.dx), opacity: 0.4 + 0.6 * swipe.progress }}
+                  className={`pointer-events-none fixed inset-y-0 z-10 flex items-center justify-center overflow-hidden text-body font-semibold text-white ${
+                    swipe.dx > 0 ? "left-0 bg-green-600" : "right-0 bg-red-600"
+                  }`}
+                >
+                  {swipe.dx > 0 ? "Accept" : "Omit"}
+                </div>
+              )}
               <div key={currentId} className="min-h-0 flex-1 overflow-y-auto">
-                {!finding ? (
+                {narrow && submitOpen ? (
+                  <div className="space-y-4 px-4 py-5">
+                    <h1 className="text-title font-semibold text-fg-emphasis">Finish review</h1>
+                    {toPost.length === 0 ? (
+                      <p className="text-body text-fg-secondary">No comments to post.</p>
+                    ) : (
+                      toPost.map((f) => (
+                        <div key={f.id} className="space-y-1.5">
+                          <button
+                            onClick={() => select(f.id)}
+                            className="text-left text-body font-medium text-fg-default"
+                          >
+                            {renderInline(f.title)}
+                          </button>
+                          <SuggestedComment
+                            finding={f}
+                            decision={verdicts[f.id].decision}
+                            posted={posted}
+                            {...effectiveComment(f, verdicts[f.id])}
+                            body={effectiveBody(f, verdicts[f.id])}
+                            edited={verdicts[f.id].decision === "modify"}
+                            prefix={commentPrefix}
+                            location={f.location}
+                          />
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : !finding ? (
                   (prototypeLead?.detail ?? (
                     <ReviewOverview doc={doc} findings={findings} onFinding={setCurrentId} unreviewed={unreviewed} />
                   ))
                 ) : (
-                  <div className="mx-auto max-w-[70rem] px-8 py-8">
+                  <div
+                    {...swipe.handlers}
+                    style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
+                    className="relative mx-auto max-w-[70rem] px-4 py-5 md:px-8 md:py-8"
+                  >
                     <h1 className="text-title font-semibold leading-tight text-fg-emphasis">
                       {renderInline(finding.title)}
                     </h1>
@@ -349,7 +462,8 @@ export function ReviewSurface({
                         posted={posted}
                         commentPrefix={commentPrefix}
                         onVerdict={(v) => setVerdict(finding.id, v)}
-                        onNext={next}
+                        onNext={advance}
+                        onModeChange={setMode}
                       />
                     </div>
 
@@ -397,7 +511,43 @@ export function ReviewSurface({
                   </div>
                 )}
               </div>
-              <ShortcutBar />
+              {!narrow && <ShortcutBar />}
+              {/* Keep the request and its result alive when returning to a finding. */}
+              {narrow && !unreviewed && (
+                <div className={submitOpen ? "contents" : "hidden"}>
+                  <SubmitBar
+                    flushVerdicts={flushVerdicts}
+                    doc={doc}
+                    prKey={prKey}
+                    verdicts={verdicts}
+                    posted={posted}
+                    onPosted={onPosted}
+                  />
+                </div>
+              )}
+              {narrow && finding && !submitOpen && (
+                <div className="shrink-0 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                  {mode ? (
+                    <div className="flex w-full divide-x divide-border-default overflow-hidden rounded-md border border-border-default bg-canvas-subtle text-body font-medium">
+                      <button onClick={() => verdicts$.current?.cancel()} className="flex-1 py-3 text-fg-secondary">
+                        Cancel
+                      </button>
+                      <button onClick={() => verdicts$.current?.save()} className="flex-1 py-3 text-green-400">
+                        {mode === "feedback" ? "Save feedback" : "Save"}
+                      </button>
+                    </div>
+                  ) : (
+                    <VerdictButtons
+                      wide
+                      className="flex w-full"
+                      decided={verdict?.decision}
+                      onAccept={() => verdicts$.current?.accept()}
+                      onEdit={() => verdicts$.current?.modify()}
+                      onOmit={() => verdicts$.current?.omit()}
+                    />
+                  )}
+                </div>
+              )}
             </main>
           </div>
         </div>

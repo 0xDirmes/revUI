@@ -267,13 +267,19 @@ test("overview points select one shared panel with matching code, highlights, an
   await expect(panel).toContainText("return result");
   await page.keyboard.press("Enter");
   await expect(panel).toContainText("Select a");
-  await page.setViewportSize({ width: 1000, height: 800 });
   await first.click();
-  await expect(panel).toBeInViewport();
   await panel.getByRole("button", { name: "Close code panel" }).focus();
   await page.keyboard.press("Escape");
   await expect(first).toBeFocused();
   await expect(panel).toContainText("Select a");
+  await page.setViewportSize({ width: 1000, height: 800 });
+  // Below xl the shared panel gives way to the code opening under its claim.
+  await expect(panel).toBeHidden();
+  await first.click();
+  const claim = page.locator("li:has(> button[aria-label='Show code: Configure attempts'])");
+  await expect(claim.getByText("const attempts = 3;")).toBeInViewport();
+  await first.click();
+  await expect(claim.getByText("const attempts = 3;")).toHaveCount(0);
 });
 
 test("mixed overview evidence highlights and wraps diff rows, and renders inline code in titles", async ({
