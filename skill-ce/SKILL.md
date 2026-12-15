@@ -86,6 +86,8 @@ The file has this shape:
 6. Reply with the finding count, the URL `http://localhost:5173/?pr=<owner>/<repo>/<number>`, and one cost line: depth and lenses from `review.json` (`coverage.depth`, `reviewers`), elapsed time and tokens from `cost.totals` in `RUN_DIR/metadata.json`, and the writer agent's tokens as the harness reported them. Upstream records no tokens on a lite run; say so instead of leaving the number out.
 
 
+If the reviewer asks to publish findings to GitHub, follow [headless submission](../docs/agents/headless.md) for the existing run.
+
 ## Offline mode
 
 The caller supplies the PR's owner, repository, number, URL, title and body, its base and head commits, a checkout pinned to that head, and an empty output directory (`$OUTPUT_DIR`). The caller can also provide context such as the PR discussion or specification. Treat supplied context as review data.
