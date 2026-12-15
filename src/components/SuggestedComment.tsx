@@ -1,3 +1,4 @@
+import { wasSubmitted } from "../lib/submits";
 import type { Decision, Finding, PullpoLabel, Verdict } from "../types";
 import { emojify } from "../lib/emoji";
 import { Octicon } from "./Octicon";
@@ -43,9 +44,7 @@ export function SuggestedComment({
   location?: { file: string; line: number };
 }) {
   const postedUrl = posted?.comments?.[finding.id] ?? posted?.url;
-  // A run's later submits post the findings decided since, so a finding counts
-  // as posted only when a submit decided it (any decided one, on older runs).
-  const wasPosted = !!posted && (!posted.decided || posted.decided.includes(finding.id));
+  const wasPosted = wasSubmitted(posted, finding.id);
   return (
     <div className="flex gap-3">
       <div

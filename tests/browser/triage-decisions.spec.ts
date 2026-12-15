@@ -188,3 +188,15 @@ test("editing from an open tab preserves a triage decision saved after the tab l
       F2: { decision: "accept", reason: "Checked by triage." },
     });
 });
+
+test("Finish review previews only comments for the next submission", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTriaged(page, request, 14038, { posted: true });
+  await page.keyboard.press("j");
+  await expect(page.getByRole("heading", { name: "Finding 2" })).toBeVisible();
+  await page.getByRole("button", { name: /^Accept/ }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Finish review" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Finding 2" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Finding 1" })).toHaveCount(0);
+});

@@ -35,6 +35,7 @@ import { DecisionStrip, ShowToSubmit } from "./components/CollapsedSidebar";
 import { SidebarToggle } from "./components/SidebarToggle";
 import { counts, effectiveBody } from "./lib/postReview";
 import { useNarrow } from "./lib/useNarrow";
+import { wasSubmitted } from "./lib/submits";
 import { useSwipe } from "./lib/useSwipe";
 
 function FileLine({ file, line, className }: { file: string; line: number; className: string }) {
@@ -93,8 +94,8 @@ function TopBar({
   total,
   stackRef,
   lead,
-  position,
   goHome,
+  position,
 }: {
   doc: FindingsDoc;
   prKey: string;
@@ -259,11 +260,13 @@ export function ReviewSurface({
   const done = findings.filter((f) => verdicts[f.id]).length;
   const hasOverview = !!doc.overview || findings.length === 0;
   const tally = counts(doc, verdicts);
-  // The comments Submit posts: accepted and modified findings, like buildComments.
-  // Only what the next submit sends, as in SubmitBar: earlier submits' findings are left out.
-  const toPost = findings.filter(
-    (f) => !posted?.decided?.includes(f.id) && ["accept", "modify"].includes(verdicts[f.id]?.decision ?? ""),
-  );
+  const toPost =
+    narrow && submitOpen
+      ? findings.filter((f) => {
+          const decision = verdicts[f.id]?.decision;
+          return (decision === "accept" || decision === "modify") && !wasSubmitted(posted, f.id);
+        })
+      : [];
 
   return (
     <ExpandProvider signal={expand}>
@@ -275,8 +278,8 @@ export function ReviewSurface({
             decided={done}
             total={findings.length}
             stackRef={stackRef}
-            position={finding && !submitOpen ? `${findings.indexOf(finding) + 1}/${findings.length}` : undefined}
             goHome={goHome}
+            position={finding && !submitOpen ? `${findings.indexOf(finding) + 1}/${findings.length}` : undefined}
             lead={
               narrow && submitOpen ? (
                 <button aria-label="Back to findings" onClick={() => setSubmitOpen(false)} className="text-fg-muted">
@@ -509,9 +512,9 @@ export function ReviewSurface({
                 )}
               </div>
               {!narrow && <ShortcutBar />}
-              {/* Stays mounted while hidden, so a post in flight keeps its state. */}
+              {/* Keep the request and its result alive when returning to a finding. */}
               {narrow && !unreviewed && (
-                <div className={submitOpen ? undefined : "hidden"}>
+                <div className={submitOpen ? "contents" : "hidden"}>
                   <SubmitBar
                     flushVerdicts={flushVerdicts}
                     doc={doc}

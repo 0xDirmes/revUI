@@ -49,3 +49,9 @@ export function unsubmitted(doc: Doc, verdicts: Verdicts, posted: Delivery | nul
   const done = submittedIds(posted, verdicts);
   return doc.findings.filter((f) => !done.has(f.id)).map((f) => f.id);
 }
+
+// The API flattens all prior submissions into one list of decided IDs.
+// Older reviews have no list, so their decisions must never be sent again.
+export function wasSubmitted(posted: { decided?: string[] } | null | undefined, id: string): boolean {
+  return !!posted && (!posted.decided || posted.decided.includes(id));
+}

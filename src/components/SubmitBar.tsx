@@ -3,6 +3,7 @@
 // click; the Inline confirm spells out the destination before posting.
 import { useEffect, useRef, useState } from "react";
 import type { FindingsDoc, Verdict } from "../types";
+import { wasSubmitted } from "../lib/submits";
 import { counts, type ReviewEvent } from "../lib/postReview";
 import { DECISION_CLASS } from "../lib/verdict";
 import {
@@ -54,10 +55,9 @@ export function SubmitBar({
       : { state: "idle" },
   );
   const [current, setCurrent] = useState(posted ?? null);
-  const delivered = deliveredBy(current);
+  const submits = current ? (current.submits ?? 1) : 0;
   const decidedNow = doc.findings.filter((f) => verdicts[f.id]).map((f) => f.id);
-  const since =
-    delivered.submits && delivered.decided ? decidedNow.filter((id) => !delivered.decided!.includes(id)) : [];
+  const since = submits ? decidedNow.filter((id) => !wasSubmitted(current, id)) : [];
   const [chosen, setChosen] = useState<ReviewEvent>();
   // undefined while checking GitHub for a draft review, null when there's none.
   // A failed check reads as none: the plain post still surfaces GitHub's error.
@@ -123,7 +123,7 @@ export function SubmitBar({
         event,
         count,
         at: null,
-        submits: result.submits ?? delivered.submits + 1,
+        submits: result.submits ?? submits + 1,
         decided: decidedNow,
       };
     }
@@ -170,7 +170,7 @@ export function SubmitBar({
               prKey={prKey}
               verdicts={verdicts}
               since={since}
-              afterSubmits={delivered.submits}
+              afterSubmits={submits}
               canApprove={canApproveLater}
               onDone={async (result) => {
                 await settle(result);
@@ -300,15 +300,6 @@ export function SubmitBar({
       {phase.state === "error" && <div className="mt-2 text-small leading-snug text-red-400">{phase.message}</div>}
     </div>
   );
-}
-
-// What the run's submits so far decided. decided is null on runs posted before
-// it was recorded: they offer no later submit.
-function deliveredBy(posted: PostedInfo | null | undefined) {
-  return {
-    submits: posted ? (posted.submits ?? 1) : 0,
-    decided: posted ? (posted.decided ?? null) : ([] as string[] | null),
-  };
 }
 
 // color is a text color class; the dot takes it through bg-current.

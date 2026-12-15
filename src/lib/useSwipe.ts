@@ -8,7 +8,12 @@ const OWN_TOUCH = "textarea, input, select, button, a, pre, [data-no-swipe]";
 export function useSwipe(enabled: boolean, onDecide: (intent: NonNullable<SwipeIntent>) => void) {
   const start = useRef<{ x: number; y: number; axis: "x" | "y" | null } | null>(null);
   const [dx, setDx] = useState(0);
+  function reset() {
+    start.current = null;
+    setDx(0);
+  }
   const handlers = {
+    onTouchCancel: reset,
     onTouchStart(e: TouchEvent) {
       const t = e.touches[0];
       start.current =
@@ -25,13 +30,8 @@ export function useSwipe(enabled: boolean, onDecide: (intent: NonNullable<SwipeI
     },
     onTouchEnd() {
       const intent = start.current?.axis === "x" ? swipeIntent(dx) : null;
-      start.current = null;
-      setDx(0);
+      reset();
       if (intent) onDecide(intent);
-    },
-    onTouchCancel() {
-      start.current = null;
-      setDx(0);
     },
   };
   return { dx, progress: Math.min(1, Math.abs(dx) / SWIPE_THRESHOLD), handlers };

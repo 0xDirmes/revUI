@@ -104,19 +104,15 @@ export const VerdictActions = forwardRef<
   }
 
   // Shortcuts only act on the buttons view, never while a sub-mode box is open.
-  useImperativeHandle(
-    ref,
-    () => ({
-      accept: () => mode === null && accept(),
-      modify: () => mode === null && startModify(),
-      omit: () => mode === null && submitOmit(),
-      feedback: () => mode === null && startFeedback(),
-      isEditing: () => mode !== null,
-      save: () => (mode === "modify" ? saveModify() : mode === "feedback" && saveFeedback()),
-      cancel: () => setMode(null),
-    }),
-    // No deps: refresh every render so callers always reach the current onNext.
-  );
+  useImperativeHandle(ref, () => ({
+    accept: () => mode === null && accept(),
+    modify: () => mode === null && startModify(),
+    omit: () => mode === null && submitOmit(),
+    feedback: () => mode === null && startFeedback(),
+    isEditing: () => mode !== null,
+    save: () => (mode === "modify" ? saveModify() : mode === "feedback" && saveFeedback()),
+    cancel: () => setMode(null),
+  }));
 
   if (mode === "feedback") {
     return (
