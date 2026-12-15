@@ -29,6 +29,10 @@ export function useSwipe(enabled: boolean, onDecide: (intent: NonNullable<SwipeI
       setDx(0);
       if (intent) onDecide(intent);
     },
+    onTouchCancel() {
+      start.current = null;
+      setDx(0);
+    },
   };
   return { dx, progress: Math.min(1, Math.abs(dx) / SWIPE_THRESHOLD), handlers };
 }

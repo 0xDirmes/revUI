@@ -115,8 +115,7 @@ export const VerdictActions = forwardRef<
       save: () => (mode === "modify" ? saveModify() : mode === "feedback" && saveFeedback()),
       cancel: () => setMode(null),
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, decided, verdict, draft, draftLabel, draftBlocking, reason],
+    // No deps: refresh every render so callers always reach the current onNext.
   );
 
   if (mode === "feedback") {

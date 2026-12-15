@@ -255,7 +255,10 @@ export function ReviewSurface({
   const hasOverview = !!doc.overview || findings.length === 0;
   const tally = counts(doc, verdicts);
   // The comments Submit posts: accepted and modified findings, like buildComments.
-  const toPost = findings.filter((f) => ["accept", "modify"].includes(verdicts[f.id]?.decision ?? ""));
+  // Only what the next submit sends, as in SubmitBar: earlier submits' findings are left out.
+  const toPost = findings.filter(
+    (f) => !posted?.decided?.includes(f.id) && ["accept", "modify"].includes(verdicts[f.id]?.decision ?? ""),
+  );
 
   return (
     <ExpandProvider signal={expand}>
@@ -500,15 +503,18 @@ export function ReviewSurface({
                 )}
               </div>
               {!narrow && <ShortcutBar />}
-              {narrow && submitOpen && !unreviewed && (
-                <SubmitBar
-                  flushVerdicts={flushVerdicts}
-                  doc={doc}
-                  prKey={prKey}
-                  verdicts={verdicts}
-                  posted={posted}
-                  onPosted={onPosted}
-                />
+              {/* Stays mounted while hidden, so a post in flight keeps its state. */}
+              {narrow && !unreviewed && (
+                <div className={submitOpen ? undefined : "hidden"}>
+                  <SubmitBar
+                    flushVerdicts={flushVerdicts}
+                    doc={doc}
+                    prKey={prKey}
+                    verdicts={verdicts}
+                    posted={posted}
+                    onPosted={onPosted}
+                  />
+                </div>
               )}
               {narrow && finding && !submitOpen && (
                 <div className="shrink-0 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
