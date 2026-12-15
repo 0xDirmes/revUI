@@ -1,9 +1,16 @@
 import type { StackIdentity } from "./inboxStacks";
 import type { FindingsDoc, Verdict } from "../types";
 import type { ReviewEvent } from "./postReview";
+import type { PrChangeStats } from "./changeStats";
+import { createLimiter, createSharedReads } from "./githubReads.ts";
 
 // Single place the browser talks to the backend, so swapping the dev middleware
 // for a standalone server later touches only this file.
+
+// The reads the server answers only from GitHub (PR details, the draft review, the
+// login) run two at a time per tab, so a stalled GitHub can't take every connection
+// to the server. The inbox feed reads one at a time on its own. See githubReads.ts.
+const githubRead = createLimiter(2);
 
 // A prior submission, so the review reopens with its posted link. count is null
 // on reviews posted before the count was recorded. url, count and at are the
@@ -66,12 +73,31 @@ export type InboxRow = StackIdentity & {
   omitted: number; // omit verdicts. accepted + omitted === findings means fully decided
 };
 
-// stale = GitHub enumeration failed and we served the last good cache. scopedRepos
-// = in-scope repo count, so zero rows + zero scope reads as first-run, not caught-up.
-export type Inbox = { rows: InboxRow[]; stale: boolean; error?: string; scopedRepos: number };
+// One in-scope repository's GitHub listing. checking: its listing or a commit
+// comparison is outstanding. available: its last listing succeeded. unavailable:
+// its last listing failed, and its rows, if any, are from checkedAt.
+export type RepoStatus = {
+  repo: string;
+  state: "checking" | "available" | "unavailable";
+  checkedAt: string | null;
+  error?: string;
+};
 
-export async function getInbox(): Promise<Inbox> {
-  const res = await fetch("/api/inbox");
+// The server answers with every repository's known rows without waiting for GitHub.
+// stale = some repository's last listing failed. scopedRepos = in-scope repo count,
+// so zero rows + zero scope reads as first-run, not caught-up. version counts GitHub
+// completions; asking with since=version waits briefly for the next one.
+export type Inbox = {
+  rows: InboxRow[];
+  repos?: RepoStatus[];
+  version?: number;
+  stale: boolean;
+  error?: string;
+  scopedRepos: number;
+};
+
+export async function getInbox(since?: number): Promise<Inbox> {
+  const res = await fetch(since === undefined ? "/api/inbox" : `/api/inbox?since=${since}`);
   if (!res.ok) return asError(res);
   return res.json();
 }
@@ -120,7 +146,7 @@ export type PreSubmit = {
 };
 
 export async function getPendingReview(prKey: string): Promise<PreSubmit> {
-  const res = await fetch(`/api/pending-review?pr=${encodeURIComponent(prKey)}`);
+  const res = await githubRead(() => fetch(`/api/pending-review?pr=${encodeURIComponent(prKey)}`));
   if (!res.ok) return asError(res);
   const body = await res.json();
   return {
@@ -161,15 +187,20 @@ export async function submitReview(
   if (!res.ok) return asError(res);
   return res.json();
 }
-// Current PR diff, independent of locally produced review findings.
-export async function getPrChangeStats(prKey: string): Promise<import("./changeStats").PrChangeStats> {
-  const res = await fetch(`/api/pr-change-stats?pr=${encodeURIComponent(prKey)}`);
-  if (!res.ok) return asError(res);
-  return res.json();
-}
+// Current PR diff and state, independent of locally produced review findings. One
+// read per PR serves its state icon and line counts; the server caches for 45 s too.
+export const getPrChangeStats = createSharedReads(
+  (prKey) =>
+    githubRead(async (): Promise<PrChangeStats> => {
+      const res = await fetch(`/api/pr-change-stats?pr=${encodeURIComponent(prKey)}`);
+      if (!res.ok) return asError(res);
+      return res.json();
+    }),
+  { maxAgeMs: 30_000 },
+);
 
 export async function getMe(): Promise<{ login: string | null }> {
-  const res = await fetch("/api/me");
+  const res = await githubRead(() => fetch("/api/me"));
   if (!res.ok) return { login: null };
   return res.json();
 }

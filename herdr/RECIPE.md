@@ -22,7 +22,7 @@ A side panel listing the open PRs in your revUI inbox, filtered to the ones chec
 
 - One mod, `mods/revui/` (`main.js`, `mod.json`, `spinner.svg`, `icon.svg`), docked right at 360px the first time Herdr sees it. `icon.svg` is the revUI robot mark (one color, `currentColor`) for a tab bar or panel switcher to draw with `svg("mods/revui/icon.svg")`.
 - `herdr`: `spaces()`, `panes()` (each pane's `tab`, `branch` and `cwd`), `theme()`, `shared`/`setShared`, and `exec` to run `git rev-parse HEAD` in every pane's folder on each refresh.
-- Network: `fetch("http://localhost:5173/api/inbox")`, revUI's inbox API. It reads `rows[]` with `owner`, `repo`, `number`, `title`, `headRefName`, `headSha`, `reviewed`, `pending`, `commitsSinceReview`, `findings`, `accepted` and `requested`.
+- Network: `fetch("http://localhost:5173/api/inbox")`, revUI's inbox API. revUI answers before GitHub does, so while any entry in `repos[]` has `state: "checking"`, it asks again with `?since=<version>` and keeps the last rows until none is checking. It reads `rows[]` with `owner`, `repo`, `number`, `title`, `headRefName`, `headSha`, `reviewed`, `pending`, `commitsSinceReview`, `findings`, `accepted` and `requested`.
 
 ## Watch out
 

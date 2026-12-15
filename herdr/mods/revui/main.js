@@ -24,9 +24,16 @@ export default class Revui extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await fetch(`${REVUI}/api/inbox`);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        this.rows = (await r.json()).rows ?? [];
+        // revUI answers before GitHub does. While a repository or a commit count is
+        // checking, ask for the next completion and keep the last rows until it's done.
+        let inbox;
+        for (let url = `${REVUI}/api/inbox`; ; url = `${REVUI}/api/inbox?since=${inbox.version}`) {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          inbox = await r.json();
+          if (!inbox.repos?.some((repo) => repo.state === "checking")) break;
+        }
+        this.rows = inbox.rows ?? [];
         this.error = null;
         setShared("revui.rows", this.rows);
         const cwds = [

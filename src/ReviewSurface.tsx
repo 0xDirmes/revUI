@@ -90,6 +90,7 @@ function TopBar({
   total,
   stackRef,
   lead,
+  goHome,
 }: {
   doc: FindingsDoc;
   prKey: string;
@@ -97,13 +98,14 @@ function TopBar({
   total: number;
   stackRef?: Ref<StackHandle>;
   lead?: ReactNode;
+  goHome: () => void;
 }) {
   const { count } = useLiveSignals(prKey);
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border-default bg-canvas px-4 text-body">
       {lead}
       <button
-        onClick={() => (window.location.href = "/")}
+        onClick={goHome}
         className="relative flex items-center gap-2 text-fg-default hover:text-fg-emphasis"
         title={count > 0 ? `${count} review${count === 1 ? "" : "s"} waiting for you` : "Inbox"}
       >
@@ -161,6 +163,8 @@ type Props = {
   setCurrentId: (id: string | null) => void;
   next: () => void;
   flushVerdicts?: () => Promise<void>;
+  // Leaves for the inbox. Defaults to going straight there.
+  goHome?: () => void;
   verdicts: Record<string, Verdict>;
   setVerdict: (id: string, v: Verdict | undefined) => void;
   verdictRef: Ref<VerdictHandle>;
@@ -187,6 +191,7 @@ export function ReviewSurface({
   setCurrentId,
   next,
   flushVerdicts,
+  goHome = () => (window.location.href = "/"),
   verdicts,
   setVerdict,
   verdictRef,
@@ -230,6 +235,7 @@ export function ReviewSurface({
             decided={done}
             total={findings.length}
             stackRef={stackRef}
+            goHome={goHome}
             lead={
               setSidebarCollapsed && (
                 <SidebarToggle collapsed={collapsed} onToggle={() => setSidebarCollapsed(!collapsed)} />

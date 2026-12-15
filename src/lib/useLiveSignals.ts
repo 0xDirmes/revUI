@@ -1,26 +1,20 @@
 import { useEffect, useState } from "react";
-import { getInbox } from "./api";
+import { inboxFeed } from "./inboxFeed";
 
 // Ambient status for the home mark, polled from the inbox: how many reviews are
 // ready but unopened. The PR you're currently viewing is excluded from the count
 // (opening it clears it anyway, but this keeps the badge from flashing 1 on your
-// own screen mid-open).
+// own screen mid-open). The feed also delivers each repository as GitHub lists it.
 export function useLiveSignals(currentPrKey?: string): { count: number } {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    let alive = true;
-    const pull = () =>
-      getInbox().then(
-        (d) => {
-          if (!alive) return;
-          setCount(d.rows.filter((r) => r.pending && r.prKey !== currentPrKey).length);
-        },
-        () => {},
-      );
-    pull();
-    const t = window.setInterval(pull, 10_000);
+    const unsubscribe = inboxFeed.subscribe((d) =>
+      setCount(d.rows.filter((r) => r.pending && r.prKey !== currentPrKey).length),
+    );
+    inboxFeed.refresh();
+    const t = window.setInterval(() => inboxFeed.refresh(), 10_000);
     return () => {
-      alive = false;
+      unsubscribe();
       window.clearInterval(t);
     };
   }, [currentPrKey]);
